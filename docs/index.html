@@ -59,9 +59,11 @@ nav [aria-current=page]{color:var(--red)}nav svg{width:26px;height:26px;fill:cur
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#cBest{margin:0;padding:0;list-style:none;counter-reset:p}#cBest li{display:grid;grid-template-columns:30px 1fr auto 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:52px;counter-increment:p}#cBest li::before{content:counter(p);font-weight:800;font-size:20px}#cBest li:first-child{background:var(--gelb);color:#43162b;border-radius:12px;padding-left:10px;border:0}#cBest b{font-size:18px}#cBest button{padding:0;background:none;font-size:20px;color:inherit}
 summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details form{padding-top:6px}
 .dual{position:relative;height:44px;--a:0;--b:1}.dual::before,.dual::after{content:"";position:absolute;top:18px;height:8px;border-radius:4px;left:22px;right:22px;background:var(--line)}.dual::after{background:var(--red);left:calc(22px + (100% - 44px)*var(--a));right:calc(22px + (100% - 44px)*(1 - var(--b)))}
-.dual input{position:absolute;inset:0;z-index:1;appearance:none;-webkit-appearance:none;background:none;pointer-events:none;touch-action:pan-y}.dual input:focus-visible{outline-offset:0;border-radius:12px}
-.dual input::-webkit-slider-runnable-track{background:none;height:44px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:44px;height:44px;border:0;background:radial-gradient(circle,var(--gelb) 0 8px,var(--red) 9px 14px,transparent 15px);cursor:grab}
-.dual input::-moz-range-track{background:none}.dual input::-moz-range-thumb{pointer-events:auto;width:44px;height:44px;border:0;background:radial-gradient(circle,var(--gelb) 0 8px,var(--red) 9px 14px,transparent 15px)}
+.dual input{position:absolute;inset:0;z-index:1;appearance:none;-webkit-appearance:none;opacity:0;pointer-events:none;touch-action:pan-y}
+.dual input::-webkit-slider-runnable-track{height:44px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:44px;height:44px;border:0;box-shadow:none;cursor:grab}
+.dual input::-moz-range-thumb{pointer-events:auto;width:44px;height:44px;border:0}
+.dual i{position:absolute;z-index:1;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:var(--gelb);border:6px solid var(--red);left:calc(22px + (100% - 44px)*var(--a));pointer-events:none}.dual i+i{left:calc(22px + (100% - 44px)*var(--b))}
+#low:focus-visible~i:not(i+i),#stock:focus-visible~i+i{outline:3px solid var(--ink);outline-offset:2px}
 .view{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:4px;background:var(--field);border-radius:14px;padding:3px}.view button{min-height:44px;padding:6px 14px;background:none;border-radius:11px}.view [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .plan{position:absolute;inset:0;z-index:1;background:var(--field)}.plan svg{display:block;width:100%;height:100%;touch-action:none}.plan text{font-weight:800;font-size:13px;fill:var(--ink);stroke:var(--field);stroke-width:4px;paint-order:stroke;text-anchor:middle;dominant-baseline:middle}
 .zoom{position:absolute;left:10px;top:13px;display:flex;gap:6px}.zoom button{width:44px;padding:0;font-size:22px}
@@ -77,7 +79,7 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
     <section id="contBox" class="stack" hidden style="margin-bottom:10px"><h2>Weiterbauen</h2><div class="cont" id="cont"></div></section>
     <h2>Bauanleitungen</h2>
     <div role="group" aria-labelledby="rT"><div class="row" style="justify-content:space-between"><b id="rT">Mein Vorrat</b><output id="rOut" for="low stock" style="font-size:20px;font-weight:800"></output></div>
-    <div class="dual" id="dual"><input type="range" id="low" min="0" max="1000" step="10" aria-label="Mindestens so viele Steine"><input type="range" id="stock" min="0" max="1000" step="10" aria-label="Höchstens so viele Steine"></div><p class="soft" id="fit"></p></div>
+    <div class="dual" id="dual"><input type="range" id="low" min="0" max="1000" step="10" aria-label="Mindestens so viele Steine"><input type="range" id="stock" min="0" max="1000" step="10" aria-label="Höchstens so viele Steine"><i></i><i></i></div><p class="soft" id="fit"></p></div>
     <label>Suchen<input id="find" type="search" maxlength="40" placeholder="Zum Beispiel: Pferd, Kirche, Domino" autocomplete="off"></label>
     <div class="chips" id="filter"></div><p class="soft" id="hits" role="status"></p><div class="grid" id="guides"></div><button id="more" hidden>Mehr zeigen</button>
     <h2 style="margin-top:20px">Techniken</h2><p class="soft">Sechs Prinzipien, aus denen fast alles entsteht.</p><div class="grid" id="tech"></div>
