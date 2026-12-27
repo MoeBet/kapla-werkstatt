@@ -236,14 +236,16 @@ const IDEAS = [
   { art: 'Haus', make: r => { const y = rnd(1, 4, r), s = rnd(1, 3, r); return [s > 1 ? 'Stadthaus' : 'Langhaus', `${s === 1 ? 'Ein Geschoss' : s + ' Geschosse'}, ${y} Felder breit, mit Satteldach.`, b => b.frame({ bays: y, storeys: s }).roof({ length: y })]; } },
   { art: 'Haus', make: r => { const h = rnd(6, 20, r); return ['Kleine Festung', `Vier Türme mit je ${h} Lagen, verbunden durch Mauern.`, b => castle(b, h)]; } }
 ];
-function idea(max, art, rand = Math.random) {
+function idea(max, art, rand = Math.random, min = 0) {
+  const t0 = Date.now();
   const pool = IDEAS.filter(i => !art || i.art === art); let best = null;
-  for (let t = 0; t < 60; t++) {
+  for (let t = 0; t < 400 && (t < 20 || Date.now() - t0 < 900); t++) {
     const [name, text, f] = pick(pool, rand).make(rand), m = build(f), n = m.bricks.length;
-    if (n > max || check(m.bricks).length) continue;
+    if (n > max || n < min || check(m.bricks).length) continue;
     const c = { name, text, tip: 'Fang klein an: Wenn die ersten drei Lagen genau sitzen, wird der Rest leicht.', ...m };
     if (n >= max * .45) return c;
     if (!best || n > best.bricks.length) best = c;
+    if (t > 60) break;
   }
   return best;
 }

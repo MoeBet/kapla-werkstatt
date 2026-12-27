@@ -105,7 +105,7 @@ async function shrink(file, max = 1280) {
 const lazy = r => { let m; const get = () => m ||= K.build(r.f), n = K.N[r.id]; return { ...r, n, level: r.level || (n < 45 ? 1 : n < 130 ? 2 : 3), get bricks() { return get().bricks; }, get labels() { return get().labels; } }; };
 const guides = [...K.RECIPES, ...K.CATALOG].map(lazy), techs = K.TECH.map(lazy), byId = new Map([...guides, ...techs].map(g => [g.id, g])), thumbs = {};
 const LV = ['', 'leicht', 'mittel', 'aufwendig'], ARTS = ['Turm', 'Brücke', 'Haus', 'Burg', 'Weltwunder', 'Tier', 'Skulptur', 'Ding', 'Bild', 'Buchstabe', 'Aktion'], MANY = { Turm: 'Türme', Brücke: 'Brücken', Haus: 'Häuser', Burg: 'Burgen', Weltwunder: 'Berühmtes', Tier: 'Tiere', Skulptur: 'Skulpturen', Ding: 'Dinge', Bild: 'Legebilder', Buchstabe: 'Buchstaben', Aktion: 'Aktion' };
-let art = '', stock = Math.max(10, Math.min(1000, +ls.get('kapla-stock', 200) || 200)), shown = 24;
+let art = '', stock = Math.max(50, Math.min(1000, Math.round((+ls.get('kapla-stock', 1000) || 1000) / 10) * 10)), low = Math.max(0, Math.min(stock - 50, +ls.get('kapla-min', 0) || 0)), shown = 24;
 const card = (m, sub, pic, s) => `<button class="card" data-id="${esc(m.id)}"><span class="pic">${pic || (thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="">` : '')}</span><span><h3>${esc(m.name)}</h3><small class="soft">${esc(sub)}${s ? `<br>${dims(...s).replaceAll(', ', '<br>')}` : ''}</small></span></button>`;
 const chips = (el, L, get, set) => { el.innerHTML = ['', ...L].map(a => `<button data-a="${a}" aria-pressed="${a === get()}">${a ? MANY[a] : 'Alle'}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.a); all('button', el).forEach(q => q.setAttribute('aria-pressed', q === b)); }; };
 const count = n => n + (n === 1 ? ' Stein' : ' Steine');
@@ -117,18 +117,19 @@ function draw1(id) { const g = byId.get(id); if (!V || !g) return; thumbs[id] ||
 const watchCards = el => all('.card', el).forEach(c => thumbs[c.dataset.id] || seen.observe(c));
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function gallery() {
-  const q = norm($('find').value.trim()), only = $('onlyFit').checked, size = $('size').value.split('-').map(Number);
-  const L = guides.filter(g => (!art || g.art === art) && (!only || g.n <= stock) && g.n >= size[0] && g.n <= size[1] && (!q || norm(`${g.name} ${g.text} ${MANY[g.art]} ${g.art}`).includes(q))).sort((a, b) => (a.n > stock) - (b.n > stock));
-  $('guides').innerHTML = L.slice(0, shown).map(g => card(g, `${count(g.n)}, ${g.n > stock ? `${g.n - stock} fehlen dir` : LV[g.level]}`, '', K.S[g.id])).join('');
-  $('hits').textContent = L.length ? `${L.length} ${L.length === 1 ? 'Bauwerk' : 'Bauwerke'}` : 'Nichts gefunden. Versuch ein anderes Wort oder nimm Filter weg.'; $('more').hidden = L.length <= shown; watchCards($('guides'));
-  $('fit').textContent = `Steine. Reicht für ${guides.filter(g => g.n <= stock).length} von ${guides.length}.`;
+  const q = norm($('find').value.trim());
+  const L = guides.filter(g => (!art || g.art === art) && g.n >= low && g.n <= stock && (!q || norm(`${g.name} ${g.text} ${MANY[g.art]} ${g.art}`).includes(q)));
+  $('guides').innerHTML = L.slice(0, shown).map(g => card(g, `${count(g.n)}, ${LV[g.level]}`, '', K.S[g.id])).join('');
+  $('hits').textContent = L.length ? `${L.length} ${L.length === 1 ? 'Bauwerk' : 'Bauwerke'}` : 'Nichts gefunden. Versuch ein anderes Wort oder zieh den Regler weiter auf.'; $('more').hidden = L.length <= shown; watchCards($('guides'));
+  $('fit').textContent = `Passt zu ${guides.filter(g => g.n >= low && g.n <= stock).length} von ${guides.length} Bauwerken.`;
 }
-const day = new Date(), hero = () => { const L = guides.filter(g => g.n <= stock && /Welt|Tier|Burg|Haus|Skulptur|Ding/.test(g.art)); return L.length ? L[Math.floor((day - new Date(day.getFullYear(), 0, 0)) / 864e5) * 37 % L.length] : guides[1]; };
+const day = new Date(), hero = () => { const L = guides.filter(g => g.n >= low && g.n <= stock && /Welt|Tier|Burg|Haus|Skulptur|Ding/.test(g.art)); return L.length ? L[Math.floor((day - new Date(day.getFullYear(), 0, 0)) / 864e5) * 37 % L.length] : guides[1]; };
 function heroDraw() { const h = hero(); draw1(h.id); $('heroText').textContent = `Heute: ${h.name}. ${h.text}`; $('heroPic').innerHTML = thumbs[h.id] ? `<img src="${thumbs[h.id]}" alt="${esc(h.name)} aus Holzplättchen">` : ''; }
 $('heroGo').onclick = $('heroPic').onclick = () => openModel(hero());
-let stockT; $('stock').value = stock; $('stock').oninput = e => { const v = +e.target.value; if (v >= 10 && v <= 1000) { stock = Math.round(v); ls.set('kapla-stock', stock); clearTimeout(stockT); stockT = setTimeout(() => { gallery(); heroDraw(); }, 250); } };
-$('stock').onchange = e => e.target.value = stock;
-const again = () => { shown = 24; gallery(); }; $('find').oninput = $('onlyFit').onchange = $('size').onchange = again; $('more').onclick = () => { shown += 24; gallery(); };
+let stockT; const GAP = 50;
+function rangeDraw() { $('low').value = low; $('stock').value = stock; $('dual').style.setProperty('--a', low / 1000); $('dual').style.setProperty('--b', stock / 1000); $('low').style.zIndex = low > 500 ? 2 : 1; $('rOut').textContent = `${low} bis ${stock} Steine`; }
+$('low').oninput = $('stock').oninput = e => { const v = +e.target.value; if (e.target.id === 'low') low = Math.min(v, stock - GAP); else stock = Math.max(v, low + GAP); rangeDraw(); clearTimeout(stockT); stockT = setTimeout(() => { ls.set('kapla-stock', stock); ls.set('kapla-min', low); shown = 24; gallery(); heroDraw(); now = null; }, 200); }; rangeDraw();
+const again = () => { shown = 24; gallery(); }; $('find').oninput = again; $('more').onclick = () => { shown += 24; gallery(); };
 chips($('filter'), ARTS, () => art, a => { art = a; again(); });
 for (const i of ['guides', 'tech']) $(i).onclick = e => { const c = e.target.closest('.card'); if (c) openModel(byId.get(c.dataset.id)); };
 function mineDraw() {
@@ -149,7 +150,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
 
 // ---------- Ideen ----------
 function ideaShow() { if (!now) return; $('ideaName').textContent = now.name; $('ideaText').textContent = `${now.text} ${count(now.bricks.length)}, ${dimsOf(now.bricks)}.`; mount($('ideaStage'), now.bricks); show(now.bricks); }
-function roll() { const n = K.idea(stock, idKind); if (!n) { now = null; $('ideaName').textContent = 'Dafür reichen die Steine nicht'; $('ideaText').textContent = 'Wähle eine andere Bauart oder erhöhe deinen Vorrat unter „Bauen“.'; show([]); $('ideaOpen').disabled = true; return; } $('ideaOpen').disabled = false; now = n; ideaShow(); }
+function roll() { let n = K.idea(stock, idKind, Math.random, low); if (!n) { const L = guides.filter(g => g !== now && g.n >= low && g.n <= stock && (idKind ? g.art === idKind : true)); n = L[Math.floor(Math.random() * L.length)]; } if (!n) { now = null; $('ideaName').textContent = 'In diesem Bereich fällt mir nichts ein'; $('ideaText').textContent = 'Wähle eine andere Bauart oder zieh den Regler unter „Bauen“ weiter auf.'; show([]); $('ideaOpen').disabled = true; return; } $('ideaOpen').disabled = false; now = n; ideaShow(); }
 $('roll').onclick = roll; chips($('kind'), ['Turm', 'Brücke', 'Haus', 'Skulptur'], () => idKind, a => { idKind = a; roll(); }); $('ideaOpen').onclick = () => now && openModel(now);
 $('nameF').onsubmit = e => { e.preventDefault(); const m = K.word($('word').value); if (!m) return toast('Gib mindestens einen Buchstaben oder eine Zahl ein.'); openModel(m); if (m.bricks.length > stock) toast(`Dafür brauchst du ${m.bricks.length - stock} Steine mehr, als du hast.`); };
 
@@ -174,7 +175,7 @@ let sample = null; const why = e => ({ not_granted: 'Claude wurde für diese App
 const toModel = (r, max) => { const m = K.fromParts(r?.parts, max); return { name: String(r?.name || 'Neuer Entwurf').slice(0, 80), text: String(r?.text || '').slice(0, 600), tip: String(r?.tip || '').slice(0, 400), ...m, parts: r?.parts, ai: true }; };
 async function busy(btn, out, f) { btn.disabled = true; const t0 = Date.now(), tick = () => out.textContent = `Claude arbeitet daran. ${Math.round((Date.now() - t0) / 1000)} Sekunden bisher.`; tick(); const t = setInterval(tick, 1000); try { await f(); out.textContent = ''; } catch (e) { out.textContent = why(e); } finally { clearInterval(t); btn.disabled = false; } }
 $('wishGo').onclick = () => { const w = $('wish').value.trim(); if (!w) return $('wish').focus(); busy($('wishGo'), $('wishState'), async () => {
-  const m = toModel(await sample.json(`${SPEC}\n\nEntwirf diesen Bau mit höchstens ${stock} Steinen: ${w}\n\n${FORM}`, { cache: false }), stock); if (!m.bricks.length) throw { code: 'invalid_json' }; openModel(m); }); };
+  const m = toModel(await sample.json(`${SPEC}\n\nEntwirf diesen Bau mit ${low ? `mindestens ${low} und ` : ''}höchstens ${stock} Steinen: ${w}\n\n${FORM}`, { cache: false }), stock); if (!m.bricks.length) throw { code: 'invalid_json' }; openModel(m); }); };
 
 // ---------- Foto ----------
 let shot = null, shotUrl = '';
