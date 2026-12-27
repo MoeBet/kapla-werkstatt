@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kapla-Werkstatt</title>
+<meta name="claude:search" content="Kapla-Werkstatt ist eine App für Holzplättchen im Kapla-Format: über 370 Bauanleitungen Schritt für Schritt in drehbarem 3D, mit Suche und Filtern, Bautechniken, ein Ideen-Würfel passend zum Steinvorrat, ein 3D-Baukasten Einsturz-Simulation, Challenges mit Stoppuhr und Bestenliste und Foto-Auswertung eines echten Baus. Eigene Bauten werden mit Foto und Notizen gespeichert. Blaue Bühne, helle Holzsteine, untere Navigation wie in einer iPhone-App.">
+<!--pwa-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1430);--ink:light-dark(#101a3a,#eef1ff);--soft:light-dark(#4c5679,#a9b3d8);--line:light-dark(#d5daea,#2b3765);--fill:light-dark(#edf0fa,#1a2550);--blue:light-dark(#2450c8,#1c3c9c);--link:light-dark(#2450c8,#9db6ff);--pine:#f0cd92;--red:light-dark(#cf3413,#ff7a55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.05;font-weight:800}h2{font-size:25px;line-height:1.1;font-weight:800}h3{font-size:17px;line-height:1.2;font-weight:700}
+button,input,textarea,select{font:inherit;color:inherit}
+button,.btn{min-height:44px;border:0;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;background:var(--fill);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.go{background:var(--red);color:light-dark(#fff,#1b0a04)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input:not([type=checkbox]):not([type=range]):not([type=file]),textarea,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px}
+textarea{min-height:92px;resize:vertical}label{font-weight:700;display:grid;gap:6px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--red)}
+main,.sheet .in{max-width:1080px;margin:auto}main{padding-bottom:110px}
+.pad{padding:22px max(4vw,16px)}.stack{display:grid;gap:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row>.grow{flex:1 1 150px}
+.soft{color:var(--soft)}small{font-size:14px}
+.hero{background:var(--blue);color:#fff;position:relative;overflow:hidden}
+.hero .in{max-width:1080px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);padding:22px max(4vw,16px) 24px;gap:4px}
+.hero img{width:100%;height:min(38vh,360px);object-fit:contain;display:block}
+.hero .img{min-height:min(38vh,360px);cursor:pointer;background:none;padding:0;width:100%}
+@media(min-width:700px){.hero .in{grid-template-columns:1fr 1.2fr;align-items:center}.hero .img{grid-row:1/3;grid-column:2}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px max(4vw,16px);margin-inline:calc(-1*max(4vw,16px));scrollbar-width:none}
+.chips button{flex:none;padding:8px 16px;border-radius:22px}.chips [aria-pressed=true],.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:18px 12px}
+.card{display:grid;padding:0;background:none;text-align:left;gap:8px;align-content:start;font-weight:400;border-radius:16px}
+.card .pic{width:100%;aspect-ratio:1/1;background:var(--blue);border-radius:16px;overflow:hidden;display:block}
+.card img{width:100%;height:100%;object-fit:contain;display:block}.card img.ph{object-fit:cover}
+.stage{background:var(--blue);position:relative;height:52vh;min-height:300px;overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.stage .over{position:absolute;left:12px;bottom:10px;color:#fff;font-size:14px;pointer-events:none}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:5;overflow-y:auto;overscroll-behavior:contain}
+.bar{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--bg);padding:6px max(2vw,10px)}
+.bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{display:grid;grid-template-columns:52px 1fr 52px;gap:8px;align-items:center}.steps button{font-size:22px;padding:0}
+.now{font-size:20px;font-weight:800;line-height:1.25;min-height:50px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}dt{font-size:14px;color:var(--soft)}dd{margin:0;font-size:23px;font-weight:800;line-height:1.2}
+.tip{background:var(--pine);color:#33220a;border-radius:16px;padding:14px 16px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg button{padding:8px 4px}
+.pad4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pad4 button{padding:0;font-size:20px}
+.shot{width:100%;max-height:46vh;object-fit:contain;border-radius:16px;background:var(--fill);display:block}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:34px 18px;display:grid;gap:12px;justify-items:center;text-align:center}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:4;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:150px;flex-direction:column;gap:2px;background:none;padding:6px 2px;font-size:13px;color:var(--soft)}
+nav [aria-current=page]{color:var(--red)}nav svg{width:26px;height:26px;fill:currentColor}
+#toast{position:fixed;left:16px;right:16px;bottom:96px;margin:auto;max-width:440px;background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 16px;z-index:9;font-weight:600}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.bad{color:var(--red);font-weight:700}ul{margin:0;padding-left:20px}
+.links{list-style:none;padding:0}.links a{color:var(--link);font-weight:700;display:inline-block;padding:10px 6px 10px 0}
+.list{display:grid;gap:2px}.list button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;justify-items:start;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:13px 0;font-weight:400}.list b{font-size:17px}.list small{grid-column:1/-1}.list i{font-style:normal;color:var(--link);font-weight:700}
+.clock{background:var(--blue);color:#fff;border-radius:20px;padding:20px;display:grid;gap:12px;text-align:center}.clock output{font-size:72px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.clock .row button:last-child{color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#cBest{margin:0;padding:0;list-style:none;counter-reset:p}#cBest li{display:grid;grid-template-columns:30px 1fr auto 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:52px;counter-increment:p}#cBest li::before{content:counter(p);font-weight:800;font-size:20px}#cBest li:first-child{background:var(--pine);color:#33220a;border-radius:12px;padding-left:10px;border:0}#cBest b{font-size:18px}#cBest button{padding:0;background:none;font-size:20px;color:inherit}
+summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details form{padding-top:6px}
+</style></head><body>
+<main>
+<section id="v-entdecken">
+  <div class="hero"><div class="in"><div class="stack"><h1>Kapla-Werkstatt</h1><p id="heroText">Anleitungen in 3D, Schritt für Schritt.</p></div>
+  <button class="img" id="heroPic" aria-label="Bau des Tages öffnen"></button>
+  <div><button class="go" id="heroGo">Bau des Tages starten</button></div></div></div>
+  <div class="pad stack">
+    <h2>Bauanleitungen</h2>
+    <label class="row"><span>Mein Vorrat</span><input id="stock" type="number" inputmode="numeric" min="10" max="600" style="width:100px"><span class="soft" id="fit" style="font-weight:400"></span></label>
+    <label>Suchen<input id="find" type="search" maxlength="40" placeholder="Zum Beispiel: Pferd, Kirche, Domino" autocomplete="off"></label>
+    <div class="chips" id="filter"></div><label class="check"><input type="checkbox" id="onlyFit">Nur was mein Vorrat hergibt</label><p class="soft" id="hits" role="status"></p><div class="grid" id="guides"></div><button id="more" hidden>Mehr zeigen</button>
+    <h2 style="margin-top:20px">Techniken</h2><p class="soft">Sechs Prinzipien, aus denen fast alles entsteht.</p><div class="grid" id="tech"></div>
+    <h2 style="margin-top:20px">Mehr im Netz</h2><p class="soft">Seiten anderer Anbieter, teils auf Französisch oder Englisch, teils kostenpflichtig.</p><ul class="links">
+<li><a href="https://woodels.com/fr/modeles" target="_blank" rel="noopener">Woodels</a> Modellkatalog mit Schritten</li>
+<li><a href="https://petiplan.com/" target="_blank" rel="noopener">Petiplan</a> Modelle in 3D und flach gelegt</li>
+<li><a href="https://www.modeltobuild.com/various-landmarks" target="_blank" rel="noopener">Model to build</a> Berühmte Bauwerke</li>
+<li><a href="https://www.youtube.com/watch?v=5BUJ5y1GmcM" target="_blank" rel="noopener">Eiffelturm</a> Video mit Einsturz</li>
+<li><a href="https://www.youtube.com/watch?v=hedHKXFVFpU" target="_blank" rel="noopener">Triumphbogen</a> Zeitraffer-Video</li>
+<li><a href="https://www.youtube.com/watch?v=6gxWP5Hwtzo" target="_blank" rel="noopener">Kolosseum</a> Video mit 9.000 Steinen</li></ul>
+  </div></section>
+<section id="v-ideen" hidden><div class="pad stack">
+  <h1>Neue Ideen</h1><p class="soft">Der Würfel erfindet einen Bau, der zu deinem Vorrat passt, und prüft vorab die Statik.</p>
+  <div class="chips" id="kind"></div>
+  <div class="stage" id="ideaStage" style="border-radius:20px;height:42vh"></div>
+  <div><h2 id="ideaName"></h2><p id="ideaText"></p></div>
+  <div class="row"><button class="go grow" id="roll">Neu würfeln</button><button class="grow" id="ideaOpen">Anleitung öffnen</button></div>
+  <div id="askBox" class="stack" hidden style="margin-top:18px"><h2>Eigene Idee beschreiben</h2>
+  <label>Was möchtest du bauen?<textarea id="wish" maxlength="600" placeholder="Zum Beispiel: ein Schloss mit rundem Turm in der Mitte und zwei Brücken"></textarea></label>
+  <button id="wishGo" class="go">Bauplan entwerfen</button><p id="wishState" class="soft" role="status"></p></div>
+  <form id="nameF" class="stack" style="margin-top:18px"><h2>Namen legen</h2><label>Name oder Wort<input id="word" maxlength="14" autocomplete="off" placeholder="Zum Beispiel: EMMA"></label><button>Aus Steinen legen</button></form>
+  <div class="stack" style="margin-top:18px"><h2>Selbst entwerfen</h2><p class="soft">Setze im 3D-Baukasten Stein für Stein. Daraus wird automatisch eine Anleitung.</p><button id="blank">Leeren Baukasten öffnen</button></div>
+</div></section>
+<section id="v-challenges" hidden><div class="pad stack">
+  <h1>Challenges</h1><p class="soft">Baut um die Wette. Die besten Ergebnisse stehen in der Bestenliste.</p>
+  <button class="go" id="cRand">Zufällige Challenge</button>
+  <div class="list" id="cList"></div>
+  <details><summary>Eigene Challenge anlegen</summary><form id="cNew" class="stack"><label>Name<input id="nName" maxlength="60" required></label><label>Regeln<textarea id="nText" maxlength="500"></textarea></label>
+  <label>Was zählt?<select id="nUnit"><option value="cm">Höhe oder Länge in cm</option><option value="Steine">Anzahl Steine</option><option value="Zeit">Schnellste Zeit</option></select></label>
+  <label id="nMinL">Zeitlimit in Minuten, leer für keines<input id="nMin" type="number" inputmode="numeric" min="1" max="120"></label><button class="go">Anlegen</button></form></details>
+</div></section>
+<section id="v-foto" hidden><div class="pad stack">
+  <h1>Bau fotografieren</h1><p class="soft">Fotografiere deinen Bau schräg von vorn, mit ruhigem Hintergrund und ganz im Bild.</p>
+  <div class="drop" id="pickBox"><label class="btn go" for="cam">Foto aufnehmen oder wählen</label><input id="cam" type="file" accept="image/jpeg,image/png,image/webp"><small class="soft">Das Foto bleibt in der App, bis du es auswerten lässt.</small></div>
+  <div id="shotBox" class="stack" hidden><img class="shot" id="shot" alt="Dein Foto">
+    <label id="hintL">Was sieht man auf dem Foto nicht?<input id="hint" maxlength="300" placeholder="Zum Beispiel: hinten genauso, 120 Steine"></label>
+    <div class="row"><button class="go grow" id="analyse">Auswerten und 3D-Modell bauen</button><button class="grow" id="shotSave">Nur speichern</button></div>
+    <label class="btn" for="cam">Anderes Foto</label>
+    <p id="shotState" class="soft" role="status"></p></div>
+  <div id="result" class="stack" hidden></div>
+</div></section>
+<section id="v-meine" hidden><div class="pad stack">
+  <h1>Meine Bauten</h1><p id="where" class="soft"></p><div class="grid" id="mine"></div>
+  <div id="none" class="drop"><h3>Noch nichts gespeichert</h3><p class="soft">Speichere eine Anleitung, eine gewürfelte Idee oder ein Foto. Oder entwirf etwas Eigenes.</p><button id="blank2" class="go">Baukasten öffnen</button></div>
+  <div class="row" style="margin-top:16px"><button id="exp">Sicherung speichern</button><label class="btn" for="imp">Sicherung laden</label><input id="imp" type="file" accept="application/json,.json"></div>
+</div></section>
+</main>
+<nav aria-label="Bereiche">
+<button data-tab="entdecken"><svg viewBox="0 0 26 26"><path d="M4 21h18v3H4zM6 5h3v15H6zM17 5h3v15h-3zM3 2h20v3H3z"/></svg>Bauen</button>
+<button data-tab="ideen"><svg viewBox="0 0 26 26"><path fill-rule="evenodd" d="M6 3h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm2.500 3a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400zm4.500 4.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400zm4.500 4.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400z"/></svg>Ideen</button>
+<button data-tab="challenges"><svg viewBox="0 0 26 26"><path fill-rule="evenodd" d="M10 1h6v3h-1.500v1.200a9.500 9.500 0 1 1-3 0V4H10zm3 6.500a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm-1.200 2.500h2.400v5.500h-2.400z"/></svg>Challenges</button>
+<button data-tab="foto"><svg viewBox="0 0 26 26"><path fill-rule="evenodd" d="M9 4h8l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3zm4 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Foto</button>
+<button data-tab="meine"><svg viewBox="0 0 26 26"><path d="M3 3h9v9H3zM14 3h9v9h-9zM3 14h9v9H3zM14 14h9v9h-9z"/></svg>Meine</button></nav>
+
+<div class="sheet" id="detail" hidden role="dialog" aria-label="Bauanleitung"><div class="bar"><button id="dBack">Zurück</button><b id="dTitle"></b><button id="dSave">Speichern</button></div>
+ <div class="stage" id="dStage"></div>
+ <div class="in pad stack" id="simBox" hidden><p class="now" id="sText" role="status"></p>
+ <div class="seg" id="sTool"><button data-t="klein">Kleine Kugel</button><button data-t="gross">Große Kugel</button><button data-t="zieh">Stein ziehen</button></div>
+ <div class="row"><button class="grow" id="sShake">Tisch rütteln</button><button class="grow" id="sAgain">Wieder aufbauen</button></div>
+ <button class="go" id="sDone" hidden>Ergebnis eintragen</button><button id="sEnd">Zurück zur Anleitung</button>
+ <small class="soft" id="sHint"></small></div>
+ <div class="in pad stack" id="dBody"><p class="now" id="dNow" aria-live="polite"></p>
+ <div class="steps"><button id="dPrev" aria-label="Schritt zurück">‹</button><input type="range" id="dStep" min="1" aria-label="Bauschritt"><button id="dNext" class="go" aria-label="Nächster Schritt">›</button></div>
+ <dl><div><dt>Steine</dt><dd id="dN"></dd></div><div><dt>Höhe</dt><dd id="dH"></dd></div><div><dt>In diesem Schritt</dt><dd id="dK"></dd></div></dl>
+ <p id="dCheck"></p><button id="dFix" hidden>Von Claude stabiler machen lassen</button><p id="dText"></p><p class="tip" id="dTip"></p>
+ <div id="own" class="stack"><label>Name<input id="oName" maxlength="80"></label><label class="check"><input type="checkbox" id="oDone">Habe ich gebaut</label>
+ <img class="shot" id="oPic" alt="Foto deines Baus" hidden><label class="btn" for="oCam">Foto hinzufügen</label><input id="oCam" type="file" accept="image/jpeg,image/png,image/webp">
+ <label>Notizen<textarea id="oNote" maxlength="4000" placeholder="Was hat geklappt, was würdest du ändern?"></textarea></label></div>
+ <button class="go" id="dSim">Umwerfen</button>
+ <div class="row"><button class="grow" id="dEdit">Im Baukasten weiterbauen</button><button class="grow" id="oDel">Löschen</button></div></div></div>
+
+<div class="sheet" id="editor" hidden role="dialog" aria-label="3D-Baukasten"><div class="bar"><button id="eBack">Abbrechen</button><b>Baukasten</b><button id="eSave" class="go">Speichern</button></div>
+ <div class="stage" id="eStage"></div>
+ <div class="in pad stack" style="gap:10px;padding-top:12px"><p id="eInfo" role="status"></p>
+ <div class="seg" id="eKind"><button data-o="f">Flach</button><button data-o="e">Kante</button><button data-o="u">Hochkant</button></div>
+ <div class="pad4"><button data-m="-1,0" aria-label="Nach links">←</button><button data-m="1,0" aria-label="Nach rechts">→</button><button data-m="0,-1" aria-label="Nach hinten">↑</button><button data-m="0,1" aria-label="Nach vorn">↓</button></div>
+ <div class="row"><button class="grow" data-r="90">90° drehen</button><button class="grow" data-r="15">15° drehen</button></div>
+ <div class="row"><button class="grow" id="eUndo">Rückgängig</button><button class="go grow" id="ePut">Stein setzen</button></div>
+ <small class="soft">Tippe auf die Bühne, um den Stein zu verschieben. Wischen dreht die Ansicht, zwei Finger zoomen.</small></div></div>
+<div class="sheet" id="chal" hidden role="dialog" aria-label="Challenge"><div class="bar"><button id="cBack">Zurück</button><b id="cTitle"></b><button id="cHelp">Anleitung</button></div>
+ <div class="in pad stack"><h2 id="cName"></h2><p id="cText"></p>
+ <div class="clock" id="cClock"><output id="cTime"></output><div class="row"><button class="go grow" id="cStart">Los</button><button class="grow" id="cReset">Zurücksetzen</button></div></div>
+ <button class="go" id="cPlay">Spielen</button>
+ <form id="cForm" class="stack"><h3>Ergebnis eintragen</h3><div class="two"><label>Wer?<input id="cWho" maxlength="24" list="names" autocomplete="off" required></label><label id="cValL"><span></span><input id="cVal" autocomplete="off" required></label></div><datalist id="names"></datalist><button>Eintragen</button></form>
+ <h3>Bestenliste</h3><ol id="cBest"></ol><p class="soft" id="cNone">Noch kein Ergebnis. Leg vor!</p><button id="cDel" hidden>Challenge löschen</button></div></div>
+<div id="toast" hidden role="status"></div>
+<script src="models.js"></script><script src="catalog.js"></script><script src="counts.js"></script><script src="three.min.js"></script><script src="sim.js"></script><script src="challenges.js"></script><script src="app.js"></script>
+</body></html>
