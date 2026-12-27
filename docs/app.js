@@ -4,6 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const ls = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 3200); };
 const cm = u => (u * .78).toFixed(u * .78 < 10 ? 1 : 0).replace('.', ',') + ' cm';
+const dims = (h, l, b) => `${cm(h)} hoch, ${cm(l)} lang, ${cm(b)} breit`, dimsOf = L => { const q = K.size(L); return dims(q.h, q.l, q.b); };
 const heightOf = b => b.reduce((m, q) => Math.max(m, K.top(q)), 0);
 const newId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
@@ -105,7 +106,7 @@ const lazy = r => { let m; const get = () => m ||= K.build(r.f), n = K.N[r.id]; 
 const guides = [...K.RECIPES, ...K.CATALOG].map(lazy), techs = K.TECH.map(lazy), byId = new Map([...guides, ...techs].map(g => [g.id, g])), thumbs = {};
 const LV = ['', 'leicht', 'mittel', 'aufwendig'], ARTS = ['Turm', 'Brücke', 'Haus', 'Burg', 'Weltwunder', 'Tier', 'Skulptur', 'Ding', 'Bild', 'Buchstabe', 'Aktion'], MANY = { Turm: 'Türme', Brücke: 'Brücken', Haus: 'Häuser', Burg: 'Burgen', Weltwunder: 'Berühmtes', Tier: 'Tiere', Skulptur: 'Skulpturen', Ding: 'Dinge', Bild: 'Legebilder', Buchstabe: 'Buchstaben', Aktion: 'Aktion' };
 let art = '', stock = Math.max(10, Math.min(1000, +ls.get('kapla-stock', 200) || 200)), shown = 24;
-const card = (m, sub, pic) => `<button class="card" data-id="${esc(m.id)}"><span class="pic">${pic || (thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="">` : '')}</span><span><h3>${esc(m.name)}</h3><small class="soft">${esc(sub)}</small></span></button>`;
+const card = (m, sub, pic, s) => `<button class="card" data-id="${esc(m.id)}"><span class="pic">${pic || (thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="">` : '')}</span><span><h3>${esc(m.name)}</h3><small class="soft">${esc(sub)}${s ? `<br>${dims(...s).replaceAll(', ', '<br>')}` : ''}</small></span></button>`;
 const chips = (el, L, get, set) => { el.innerHTML = ['', ...L].map(a => `<button data-a="${a}" aria-pressed="${a === get()}">${a ? MANY[a] : 'Alle'}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.a); all('button', el).forEach(q => q.setAttribute('aria-pressed', q === b)); }; };
 const count = n => n + (n === 1 ? ' Stein' : ' Steine');
 // Vorschaubilder erst rendern, wenn die Karte in Sicht kommt
@@ -118,7 +119,7 @@ const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '
 function gallery() {
   const q = norm($('find').value.trim()), only = $('onlyFit').checked, size = $('size').value.split('-').map(Number);
   const L = guides.filter(g => (!art || g.art === art) && (!only || g.n <= stock) && g.n >= size[0] && g.n <= size[1] && (!q || norm(`${g.name} ${g.text} ${MANY[g.art]} ${g.art}`).includes(q))).sort((a, b) => (a.n > stock) - (b.n > stock));
-  $('guides').innerHTML = L.slice(0, shown).map(g => card(g, `${count(g.n)}, ${g.n > stock ? `${g.n - stock} fehlen dir` : LV[g.level]}`)).join('');
+  $('guides').innerHTML = L.slice(0, shown).map(g => card(g, `${count(g.n)}, ${g.n > stock ? `${g.n - stock} fehlen dir` : LV[g.level]}`, '', K.S[g.id])).join('');
   $('hits').textContent = L.length ? `${L.length} ${L.length === 1 ? 'Bauwerk' : 'Bauwerke'}` : 'Nichts gefunden. Versuch ein anderes Wort oder nimm Filter weg.'; $('more').hidden = L.length <= shown; watchCards($('guides'));
   $('fit').textContent = `Steine. Reicht für ${guides.filter(g => g.n <= stock).length} von ${guides.length}.`;
 }
@@ -147,7 +148,7 @@ all('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 
 // ---------- Ideen ----------
-function ideaShow() { if (!now) return; $('ideaName').textContent = now.name; $('ideaText').textContent = `${now.text} ${count(now.bricks.length)}, ${cm(heightOf(now.bricks))} hoch.`; mount($('ideaStage'), now.bricks); show(now.bricks); }
+function ideaShow() { if (!now) return; $('ideaName').textContent = now.name; $('ideaText').textContent = `${now.text} ${count(now.bricks.length)}, ${dimsOf(now.bricks)}.`; mount($('ideaStage'), now.bricks); show(now.bricks); }
 function roll() { const n = K.idea(stock, idKind); if (!n) { now = null; $('ideaName').textContent = 'Dafür reichen die Steine nicht'; $('ideaText').textContent = 'Wähle eine andere Bauart oder erhöhe deinen Vorrat unter „Bauen“.'; show([]); $('ideaOpen').disabled = true; return; } $('ideaOpen').disabled = false; now = n; ideaShow(); }
 $('roll').onclick = roll; chips($('kind'), ['Turm', 'Brücke', 'Haus', 'Skulptur'], () => idKind, a => { idKind = a; roll(); }); $('ideaOpen').onclick = () => now && openModel(now);
 $('nameF').onsubmit = e => { e.preventDefault(); const m = K.word($('word').value); if (!m) return toast('Gib mindestens einen Buchstaben oder eine Zahl ein.'); openModel(m); if (m.bricks.length > stock) toast(`Dafür brauchst du ${m.bricks.length - stock} Steine mehr, als du hast.`); };
@@ -188,7 +189,7 @@ Ist kein solcher Bau zu sehen: {"erkannt":false,"text":"was stattdessen zu sehen
   const box = $('result'); box.hidden = false;
   if (!r?.erkannt) { box.innerHTML = `<h2>Kein Kapla-Bau erkannt</h2><p>${esc(r?.text)}</p>`; return; }
   const m = toModel(r, 1000), photo = shot, li = a => (Array.isArray(a) ? a : []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join(''), s = Array.isArray(r.steine) ? r.steine.map(Number).filter(Number.isFinite) : [];
-  box.innerHTML = `<h2>${esc(m.name)}</h2><p>${esc(m.text)}</p><dl><div><dt>Geschätzt</dt><dd>${s.length > 1 ? `${s[0]} bis ${s[1]}` : s[0] ?? '?'}</dd></div><div><dt>Im 3D-Modell</dt><dd>${m.bricks.length}</dd></div><div><dt>Höhe</dt><dd>${cm(heightOf(m.bricks))}</dd></div></dl>
+  box.innerHTML = `<h2>${esc(m.name)}</h2><p>${esc(m.text)}</p><dl><div><dt>Geschätzt</dt><dd>${s.length > 1 ? `${s[0]} bis ${s[1]}` : s[0] ?? '?'}</dd></div><div><dt>Im 3D-Modell</dt><dd>${m.bricks.length}</dd></div></dl><p>Das Modell ist ${dimsOf(m.bricks)}.</p>
 <h3>Techniken</h3><ul>${li(r.techniken)}</ul><h3>Stabilität</h3><p>${esc(r.stabil)}</p><h3>So könntest du weiterbauen</h3><ul>${li(r.naechstes)}</ul><button class="go">3D-Modell ansehen</button><small class="soft">Zahlen und Modell sind aus einem einzigen Foto geschätzt. Im Baukasten kannst du sie anpassen.</small>`;
   box.querySelector('button').onclick = () => { if (!m.bricks.length) return toast('Aus diesem Foto entstand kein Modell.'); m.shot = photo; openModel(m); }; box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 });
@@ -199,7 +200,7 @@ function openModel(m, o = null) {
   simStop(); cur = m; own = o; bad = K.check(m.bricks); $('dSim').hidden = !m.bricks.length || !V; $('detail').hidden = false; $('detail').scrollTop = 0; document.body.style.overflow = 'hidden';
   const has = m.bricks.length > 0; $('dStage').hidden = !has; all('.steps,dl', $('detail')).forEach(e => e.hidden = !has); $('dNow').hidden = !has;
   $('dTitle').textContent = m.name; $('dSave').hidden = !!o; $('own').hidden = !o; $('oDel').hidden = !o; $('oDel').textContent = 'Löschen'; $('dEdit').textContent = has ? 'Im Baukasten weiterbauen' : 'Im Baukasten nachbauen';
-  $('dN').textContent = m.bricks.length; $('dH').textContent = cm(heightOf(m.bricks)); $('dText').textContent = m.text || ''; $('dText').hidden = !m.text; $('dTip').textContent = m.tip || ''; $('dTip').hidden = !m.tip;
+  $('dN').textContent = m.bricks.length; const sz = K.size(m.bricks); $('dH').textContent = cm(sz.h); $('dL').textContent = cm(sz.l); $('dB').textContent = cm(sz.b); $('dText').textContent = m.text || ''; $('dText').hidden = !m.text; $('dTip').textContent = m.tip || ''; $('dTip').hidden = !m.tip;
   $('dCheck').hidden = !has; $('dCheck').className = bad.length ? 'bad' : 'soft'; $('dCheck').textContent = bad.length ? `Statik-Check: ${count(bad.length)} ${bad.length === 1 ? 'würde' : 'würden'} kippen (dunkelrot markiert). Stütze sie ab oder verschiebe sie.` : 'Statik-Check bestanden: rechnerisch liegt jeder Stein sicher auf.';
   $('dFix').hidden = !(bad.length && m.ai && sample); $('dFix').disabled = false;
   $('dStep').max = Math.max(1, m.labels.length); if (has) mount($('dStage'), m.bricks);

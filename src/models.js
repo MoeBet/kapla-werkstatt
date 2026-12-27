@@ -114,6 +114,9 @@ function pass(list, margin, split) {
   return bad;
 }
 
+// Außenmaße in u: h Höhe, l längere, b kürzere Seite der Grundfläche
+function size(list) { if (!list.length) return { h: 0, l: 0, b: 0 }; const P = list.flatMap(q => corners(q)), span = i => { let a = Infinity, z = -Infinity; for (const p of P) { a = Math.min(a, p[i]); z = Math.max(z, p[i]); } return z - a; }, x = span(0), z = span(1); return { h: list.reduce((m, q) => Math.max(m, top(q)), 0), l: Math.max(x, z), b: Math.min(x, z) }; }
+
 function Builder(max = 1200) {
   const list = [], labels = []; let s = -1;
   const B = {
@@ -267,5 +270,5 @@ function fromParts(parts, max = 400) {
   b.list.forEach(q => q.s = map[q.s]);
   return { bricks: b.list, labels };
 }
-root.K = { DIM, RAD, corners, overlap, top, drop, check, build, Builder, RECIPES, TECH, IDEAS, idea, fromParts };
+root.K = { DIM, RAD, size, corners, overlap, top, drop, check, build, Builder, RECIPES, TECH, IDEAS, idea, fromParts };
 })(typeof module === 'object' ? module.exports : window);
