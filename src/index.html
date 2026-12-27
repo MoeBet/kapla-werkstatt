@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kapla-Werkstatt</title>
-<meta name="claude:search" content="Kapla-Werkstatt ist eine App für Holzplättchen im Kapla-Format: über 420 Bauanleitungen bis 1000 Steine, darunter weite Bogenbrücken und mannshohe Türme, Schritt für Schritt in drehbarem 3D, mit Suche und Filtern, Bautechniken, ein Ideen-Würfel passend zum Steinvorrat, ein 3D-Baukasten Einsturz-Simulation, Challenges mit Stoppuhr und Bestenliste und Foto-Auswertung eines echten Baus. Eigene Bauten werden mit Foto und Notizen gespeichert. Buttergelber Hintergrund, rosa Bühne, helle Holzsteine, untere Navigation wie in einer iPhone-App.">
+<meta name="claude:search" content="Kapla-Werkstatt ist eine App für Holzplättchen im Kapla-Format: über 420 Bauanleitungen bis 1000 Steine, darunter weite Bogenbrücken und mannshohe Türme, Schritt für Schritt in drehbarem 3D und als Lagenplan von oben mit Maßen, der Baustand bleibt zum Weiterbauen gespeichert, mit Suche und Filtern, Bautechniken, ein Ideen-Würfel passend zum Steinvorrat, ein 3D-Baukasten Einsturz-Simulation, Challenges mit Stoppuhr und Bestenliste und Foto-Auswertung eines echten Baus. Eigene Bauten werden mit Foto und Notizen gespeichert. Buttergelber Hintergrund, rosa Bühne, helle Holzsteine, untere Navigation wie in einer iPhone-App.">
 <!--pwa-->
 <style>
 :root{color-scheme:light;--bg:#fff4c9;--ink:#43162b;--soft:#7a4a5e;--line:#ecd28f;--fill:#fddbe4;--field:#fffbea;--rosa:#f9c3d3;--link:#a3265a;--gelb:#ffdf7e;--red:#b12a60}
@@ -62,6 +62,11 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
 .dual input{position:absolute;inset:0;z-index:1;appearance:none;-webkit-appearance:none;background:none;pointer-events:none;touch-action:pan-y}.dual input:focus-visible{outline-offset:0;border-radius:12px}
 .dual input::-webkit-slider-runnable-track{background:none;height:44px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:44px;height:44px;border:0;background:radial-gradient(circle,var(--gelb) 0 8px,var(--red) 9px 14px,transparent 15px);cursor:grab}
 .dual input::-moz-range-track{background:none}.dual input::-moz-range-thumb{pointer-events:auto;width:44px;height:44px;border:0;background:radial-gradient(circle,var(--gelb) 0 8px,var(--red) 9px 14px,transparent 15px)}
+.view{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:4px;background:var(--field);border-radius:14px;padding:3px}.view button{min-height:44px;padding:6px 14px;background:none;border-radius:11px}.view [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.plan{position:absolute;inset:0;z-index:1;background:var(--field)}.plan svg{display:block;width:100%;height:100%;touch-action:none}.plan text{font-weight:800;font-size:13px;fill:var(--ink);stroke:var(--field);stroke-width:4px;paint-order:stroke;text-anchor:middle;dominant-baseline:middle}
+.zoom{position:absolute;left:10px;top:13px;display:flex;gap:6px}.zoom button{width:44px;padding:0;font-size:22px}
+.meter{height:10px;border-radius:5px;background:var(--fill);overflow:hidden}.meter i{display:block;height:100%;background:var(--red)}
+.cont{display:grid;gap:10px}.cont button{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;text-align:left;padding:10px;border-radius:16px;font-weight:400;justify-content:stretch}.cont .pic{width:72px;height:72px;border-radius:12px;background:var(--rosa);overflow:hidden}.cont img{width:100%;height:100%;object-fit:contain;display:block}.cont .meter{background:var(--field);margin-top:6px}
 </style></head><body>
 <main>
 <section id="v-entdecken">
@@ -69,6 +74,7 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
   <button class="img" id="heroPic" aria-label="Bau des Tages öffnen"></button>
   <div><button class="go" id="heroGo">Bau des Tages starten</button></div></div></div>
   <div class="pad stack">
+    <section id="contBox" class="stack" hidden style="margin-bottom:10px"><h2>Weiterbauen</h2><div class="cont" id="cont"></div></section>
     <h2>Bauanleitungen</h2>
     <div role="group" aria-labelledby="rT"><div class="row" style="justify-content:space-between"><b id="rT">Mein Vorrat</b><output id="rOut" for="low stock" style="font-size:20px;font-weight:800"></output></div>
     <div class="dual" id="dual"><input type="range" id="low" min="0" max="1000" step="10" aria-label="Mindestens so viele Steine"><input type="range" id="stock" min="0" max="1000" step="10" aria-label="Höchstens so viele Steine"></div><p class="soft" id="fit"></p></div>
@@ -127,7 +133,7 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
 <button data-tab="meine"><svg viewBox="0 0 26 26"><path d="M3 3h9v9H3zM14 3h9v9h-9zM3 14h9v9H3zM14 14h9v9h-9z"/></svg>Meine</button></nav>
 
 <div class="sheet" id="detail" hidden role="dialog" aria-label="Bauanleitung"><div class="bar"><button id="dBack">Zurück</button><b id="dTitle"></b><button id="dSave">Speichern</button></div>
- <div class="stage" id="dStage"></div>
+ <div class="stage" id="dStage"><div class="plan" id="plan" hidden><svg id="pSvg" role="img" aria-label="Lagenplan von oben"></svg><div class="zoom"><button id="pIn" aria-label="Näher heran">+</button><button id="pOut" aria-label="Weiter weg">−</button></div></div><div class="view" id="dView" role="group" aria-label="Ansicht"><button data-v="3d">3D</button><button data-v="plan">Lagenplan</button></div></div>
  <div class="in pad stack" id="simBox" hidden><p class="now" id="sText" role="status"></p>
  <div class="seg" id="sTool"><button data-t="klein">Kleine Kugel</button><button data-t="gross">Große Kugel</button><button data-t="zieh">Stein ziehen</button></div>
  <div class="row"><button class="grow" id="sShake">Tisch rütteln</button><button class="grow" id="sAgain">Wieder aufbauen</button></div>
@@ -135,6 +141,8 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
  <small class="soft" id="sHint"></small></div>
  <div class="in pad stack" id="dBody"><p class="now" id="dNow" aria-live="polite"></p>
  <div class="steps"><button id="dPrev" aria-label="Schritt zurück">‹</button><input type="range" id="dStep" min="1" aria-label="Bauschritt"><button id="dNext" class="go" aria-label="Nächster Schritt">›</button></div>
+ <div id="pInfo" class="stack" hidden style="gap:6px"><b id="pLage"></b><p id="pDist"></p><p id="pSel" role="status"></p><small class="soft" id="pKey"></small></div>
+ <div id="prog" class="stack" style="gap:8px"><div class="meter" id="gBar"><i></i></div><p id="gText"></p><div class="row"><button class="go grow" id="gGo"></button><button class="grow" id="gAlt"></button></div></div>
  <dl><div><dt>Höhe</dt><dd id="dH"></dd></div><div><dt>Länge</dt><dd id="dL"></dd></div><div><dt>Breite</dt><dd id="dB"></dd></div><div><dt>Steine</dt><dd id="dN"></dd></div><div><dt>In diesem Schritt</dt><dd id="dK"></dd></div></dl>
  <p id="dCheck"></p><button id="dFix" hidden>Von Claude stabiler machen lassen</button><p id="dText"></p><p class="tip" id="dTip"></p>
  <div id="own" class="stack"><label>Name<input id="oName" maxlength="80"></label><label class="check"><input type="checkbox" id="oDone">Habe ich gebaut</label>

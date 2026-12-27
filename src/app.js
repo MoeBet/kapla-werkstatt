@@ -133,10 +133,10 @@ const again = () => { shown = 24; gallery(); }; $('find').oninput = again; $('mo
 chips($('filter'), ARTS, () => art, a => { art = a; again(); });
 for (const i of ['guides', 'tech']) $(i).onclick = e => { const c = e.target.closest('.card'); if (c) openModel(byId.get(c.dataset.id)); };
 function mineDraw() {
-  $('none').hidden = mine.length > 0; $('exp').disabled = !mine.length && !scores.length && !ownCh.length;
+  $('none').hidden = mine.length > 0; $('exp').disabled = !mine.length && !scores.length && !ownCh.length && !progs.size;
   $('mine').innerHTML = mine.map(o => { const m = unpack(o); if (V && m.bricks.length && !o.photo) { const k = o.id + o.data.length; o.th = thumbs[k] ||= V.thumb(m.bricks); }
     return card(o, (m.bricks.length ? count(m.bricks.length) : 'Nur Foto') + (o.done ? ', gebaut' : ''), o.photo ? `<img class="ph" src="${esc(src(o.photo))}" alt="">` : o.th ? `<img src="${o.th}" alt="">` : ''); }).join('');
-  V?.size(); if (cur) stepTo(step); else if (tab === 'ideen' && now && $('editor').hidden) show(now.bricks);
+  V?.size(); if (cur) { if (!sim) stepTo(step, cur.whole, lev); } else if (tab === 'ideen' && now && $('editor').hidden) show(now.bricks);
 }
 $('mine').onclick = e => { const c = e.target.closest('.card'), o = c && mine.find(q => q.id === c.dataset.id); if (o) openOwn(o); };
 
@@ -196,11 +196,11 @@ Ist kein solcher Bau zu sehen: {"erkannt":false,"text":"was stattdessen zu sehen
 });
 
 // ---------- Anleitung ----------
-let cur = null, own = null, step = 0, bad = [];
+let cur = null, own = null, step = 0, bad = [], view = '3d', lev = 0;
 function openModel(m, o = null) {
-  simStop(); cur = m; own = o; bad = K.check(m.bricks); $('dSim').hidden = !m.bricks.length || !V; $('detail').hidden = false; $('detail').scrollTop = 0; document.body.style.overflow = 'hidden';
+  simStop(); cur = m; own = o; view = '3d'; $('gAlt').dataset.sure = ''; bad = K.check(m.bricks); $('dSim').hidden = !m.bricks.length || !V; $('detail').hidden = false; $('detail').scrollTop = 0; document.body.style.overflow = 'hidden';
   const has = m.bricks.length > 0; $('dStage').hidden = !has; all('.steps,dl', $('detail')).forEach(e => e.hidden = !has); $('dNow').hidden = !has;
-  $('dTitle').textContent = m.name; $('dSave').hidden = !!o; $('own').hidden = !o; $('oDel').hidden = !o; $('oDel').textContent = 'Löschen'; $('dEdit').textContent = has ? 'Im Baukasten weiterbauen' : 'Im Baukasten nachbauen';
+  $('dTitle').textContent = m.name; $('dSave').hidden = !!o; $('own').hidden = !o; $('oDel').hidden = !o; $('oDel').textContent = 'Löschen'; $('dEdit').textContent = has ? 'Im Baukasten ändern' : 'Im Baukasten nachbauen';
   $('dN').textContent = m.bricks.length; const sz = K.size(m.bricks); $('dH').textContent = cm(sz.h); $('dL').textContent = cm(sz.l); $('dB').textContent = cm(sz.b); $('dText').textContent = m.text || ''; $('dText').hidden = !m.text; $('dTip').textContent = m.tip || ''; $('dTip').hidden = !m.tip;
   $('dCheck').hidden = !has; $('dCheck').className = bad.length ? 'bad' : 'soft'; $('dCheck').textContent = bad.length ? `Statik-Check: ${count(bad.length)} ${bad.length === 1 ? 'würde' : 'würden'} kippen (dunkelrot markiert). Stütze sie ab oder verschiebe sie.` : 'Statik-Check bestanden: rechnerisch liegt jeder Stein sicher auf.';
   $('dFix').hidden = !(bad.length && m.ai && sample); $('dFix').disabled = false;
@@ -209,13 +209,18 @@ function openModel(m, o = null) {
   stepTo(m.labels.length - 1, true);
 }
 const openOwn = o => openModel({ ...unpack(o), name: o.name, text: o.text, tip: o.tip }, o);
-function stepTo(i, whole) { if (!cur) return; const n = cur.labels.length; step = Math.max(0, Math.min(n - 1, i)); $('dStep').value = step + 1; const last = step === n - 1;
+function stepTo(i, whole, l = 0) { if (!cur) return; const n = cur.labels.length; if (whole) view = '3d'; step = Math.max(0, Math.min(n - 1, i)); $('dStep').value = step + 1; const last = step === n - 1;
   if (whole) { show(cur.bricks, Infinity, bad); $('dNow').textContent = `Fertiger Bau, ${n} ${n === 1 ? 'Schritt' : 'Schritte'}. Tippe auf ›, um von vorn zu beginnen.`; } else { show(cur.bricks, step, bad); $('dNow').textContent = `${step + 1}/${n}  ${cur.labels[step] || ''}`; }
-  cur.whole = !!whole; $('dPrev').disabled = !whole && step === 0; $('dK').textContent = whole ? '–' : cur.bricks.filter(b => b.s === step).length; $('dNext').textContent = !whole && last ? '✓' : '›'; $('dNext').setAttribute('aria-label', !whole && last ? 'Fertigen Bau zeigen' : 'Nächster Schritt'); }
-$('dNext').onclick = () => cur.whole ? stepTo(0) : step === cur.labels.length - 1 ? stepTo(step, true) : stepTo(step + 1);
-$('dPrev').onclick = () => cur.whole ? stepTo(step) : stepTo(step - 1); $('dStep').oninput = e => stepTo(e.target.value - 1);
-function close() { simStop(); flush(); $('detail').hidden = true; cur = own = null; document.body.style.overflow = ''; mineDraw(); if (tab === 'ideen') ideaShow(); }
-$('dSave').onclick = async () => { $('dSave').disabled = true; try { const o = await add(cur, cur.shot ? { photo: await photoRef(cur.shot) } : {}); toast('Gespeichert unter „Meine“.'); openOwn(o); } catch { toast('Speichern hat nicht geklappt.'); } $('dSave').disabled = false; };
+  const LV = lagen(step), plan = view === 'plan', endL = !plan || l >= LV.length - 1; lev = plan ? Math.max(0, Math.min(LV.length - 1, l)) : 0;
+  cur.whole = !!whole; $('dPrev').disabled = !whole && step === 0 && !lev; $('dK').textContent = whole ? '–' : cur.bricks.filter(b => b.s === step).length; $('dNext').textContent = !whole && last && endL ? '✓' : '›'; $('dNext').setAttribute('aria-label', !whole && last && endL ? 'Fertigen Bau zeigen' : endL ? 'Nächster Schritt' : 'Nächste Lage'); planDraw(); progDraw(); }
+// Pfeile gehen im Lagenplan Lage für Lage, sonst Schritt für Schritt. Wer an seinem Stand ist, nimmt ihn dabei mit.
+function move(d) { const p = prog(), at = p && !cur.whole && step === p.s; if (cur.whole) return stepTo(d > 0 ? 0 : step);
+  const L = lagen(step).length; if (view === 'plan' && lev + d >= 0 && lev + d < L) stepTo(step, false, lev + d); else if (d > 0 && step === cur.labels.length - 1) { if (at) finish(); return stepTo(step, true); } else stepTo(step + d, false, d < 0 && view === 'plan' ? 99 : 0);
+  if (at) { setProg(step, lev); progDraw(); } }
+$('dNext').onclick = () => move(1); $('dPrev').onclick = () => move(-1); $('dStep').oninput = e => stepTo(e.target.value - 1);
+function close() { simStop(); flush(); progFlush(); $('detail').hidden = true; cur = own = null; awake(); contDraw(); document.body.style.overflow = ''; mineDraw(); if (tab === 'ideen') ideaShow(); }
+const keep = async () => add(cur, cur.shot ? { photo: await photoRef(cur.shot) } : {});
+$('dSave').onclick = async () => { $('dSave').disabled = true; try { const m = cur, p = m.id && prog(), o = await keep(); if (p) { await dropProg(m.id); progs.set(o.id, { ...p, id: 'p-' + o.id, of: o.id, name: o.name }); await persist(progs.get(o.id)); } if (cur !== m) return; toast('Gespeichert unter „Meine“.'); openOwn(o); if (p) resume(); } catch { toast('Speichern hat nicht geklappt.'); } $('dSave').disabled = false; };
 $('dFix').onclick = async () => { const m = cur, b = $('dFix'); b.disabled = true; $('dCheck').textContent = 'Claude überarbeitet den Plan.'; try {
   const list = bad.slice(0, 25).map(i => { const q = m.bricks[i]; return `x${r3(q.x)} z${r3(q.z)} Höhe ${r3(q.y)} Lage ${q.o}: ${m.labels[q.s]}`; }).join('\n');
   const n = toModel(await sample.json(`${SPEC}\n\nDieser Plan "${m.name}" ist instabil. Teile: ${JSON.stringify(m.parts)}\nDiese Steine kippen:\n${list}\nKorrigiere den Plan so, dass alles sicher aufliegt, und erhalte die Form. ${FORM}`, { cache: false }), 1000);
@@ -224,14 +229,98 @@ $('dFix').onclick = async () => { const m = cur, b = $('dFix'); b.disabled = tru
 let dirtyOwn = false; function flush() { if (!own || !dirtyOwn) return; dirtyOwn = false; Object.assign(own, { name: $('oName').value.trim() || 'Mein Bau', note: $('oNote').value, done: $('oDone').checked }); $('dTitle').textContent = own.name; const { th, ...o } = own; const i = mine.findIndex(q => q.id === o.id); if (i >= 0) mine[i] = own; persist(o).catch(() => {}); }
 let noteT; for (const i of ['oName', 'oNote', 'oDone']) { $(i).addEventListener('input', () => { dirtyOwn = true; clearTimeout(noteT); noteT = setTimeout(flush, 900); }); $(i).addEventListener('change', flush); }
 $('oCam').onchange = async e => { const f = e.target.files[0], o = own; e.target.value = ''; if (!f || !o) return; try { const p = await photoRef(await shrink(f)); if (!p) throw 0; const old = o.photo; o.photo = p; const { th, ...c } = o; await persist(c); if (old) (await Store).drop(old).catch(() => {}); if (own === o) { $('oPic').src = src(p); $('oPic').hidden = false; } } catch { toast('Das Foto konnte nicht gespeichert werden.'); } };
-$('oDel').onclick = async () => { if ($('oDel').textContent === 'Löschen') return $('oDel').textContent = 'Wirklich löschen?'; const o = own; dirtyOwn = false; clearTimeout(noteT); try { const s = await Store; await queue.catch(() => {}); await s.del(o.id); if (o.photo) s.drop(o.photo)?.catch(() => {}); mine = mine.filter(q => q.id !== o.id); close(); toast('Gelöscht.'); } catch { toast('Löschen hat nicht geklappt.'); } };
+$('oDel').onclick = async () => { if ($('oDel').textContent === 'Löschen') return $('oDel').textContent = 'Wirklich löschen?'; const o = own; dirtyOwn = false; clearTimeout(noteT); try { const s = await Store; await queue.catch(() => {}); await s.del(o.id); if (o.photo) s.drop(o.photo)?.catch(() => {}); await dropProg(o.id).catch(() => {}); mine = mine.filter(q => q.id !== o.id); close(); toast('Gelöscht.'); } catch { toast('Löschen hat nicht geklappt.'); } };
+
+// ---------- Lagenplan ----------
+// Lagen eines Schritts: Steine mit gleicher Unterkante, von unten nach oben
+function lagen(s) { const C = cur.lagen ||= []; if (C[s]) return C[s]; const M = new Map(); cur.bricks.forEach((b, i) => { if (b.s !== s) return; const k = Math.round(b.y * 20); M.has(k) ? M.get(k).push(i) : M.set(k, [i]); }); return C[s] = [...M].sort((a, b) => a[0] - b[0]).map(q => q[1]); }
+const NAMES = { f: 'flach', e: 'auf der Kante', u: 'hochkant' }, zahl = u => { const v = u * .78; return v.toFixed(1).replace(/\.0$/, '').replace('.', ','); };
+let P = null; // sichtbare Lage samt Ausschnitt
+const box = L => { let a = Infinity, b = a, c = -a, d = -a; for (const q of L) for (const [x, z] of K.corners(q)) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); } return { x0: a, z0: b, x1: c, z1: d }; };
+const poly = b => 'M' + K.corners(b).map(q => q.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z';
+// Lücken zwischen parallelen Nachbarn, gemessen quer und längs zum Stein
+function gaps(L, all) { const out = [];
+  for (const a of L) { const c = Math.cos(a.r * K.RAD), s = Math.sin(a.r * K.RAD), [al, aw] = K.DIM[a.o], best = [null, null, null, null];
+    for (const b of all) { if (a === b) continue; const t = Math.abs((b.r - a.r) % 180), par = t < .5 || t > 179.5, sq = Math.abs(t - 90) < .5; if (!par && !sq) continue; const [q, w] = K.DIM[b.o], bl = par ? q : w, bw = par ? w : q, dx = b.x - a.x, dz = b.z - a.z, u = dx * c + dz * s, v = -dx * s + dz * c;
+      const gu = Math.abs(u) - (al + bl) / 2, gv = Math.abs(v) - (aw + bw) / 2;
+      const put = (k, g, p1, p2) => { if (g > .05 && (!best[k] || g < best[k].g)) best[k] = { g, p1, p2 }; }, W = (p, o) => [a.x + p * c - o * s, a.z + p * s + o * c];
+      if (gu < -.05 && gv > -.05) { const m = (Math.max(-al / 2, u - bl / 2) + Math.min(al / 2, u + bl / 2)) / 2, g = Math.sign(v); if (gv <= .05) best[g > 0 ? 0 : 1] = { g: 0 }; else put(g > 0 ? 0 : 1, gv, W(m, g * aw / 2), W(m, g * (aw / 2 + gv))); }
+      if (gv < -.05 && gu > -.05) { const m = (Math.max(-aw / 2, v - bw / 2) + Math.min(aw / 2, v + bw / 2)) / 2, g = Math.sign(u); if (gu <= .05) best[g > 0 ? 2 : 3] = { g: 0 }; else put(g > 0 ? 2 : 3, gu, W(g * al / 2, m), W(g * (al / 2 + gu), m)); } }
+    out.push(...best.filter(q => q && q.g > .05)); }
+  // quert ein schräger Stein die Lücke, gilt das Maß nicht
+  const frei = g => [.1, .3, .5, .7, .9].every(t => { const x = g.p1[0] + (g.p2[0] - g.p1[0]) * t, z = g.p1[1] + (g.p2[1] - g.p1[1]) * t; return !all.some(b => { const c = Math.cos(b.r * K.RAD), s = Math.sin(b.r * K.RAD), [l, w] = K.DIM[b.o]; return Math.abs((x - b.x) * c + (z - b.z) * s) < l / 2 - .05 && Math.abs((z - b.z) * c - (x - b.x) * s) < w / 2 - .05; }); });
+  const seen = new Map(); for (const g of out) { if (seen.has(zahl(g.g)) || !frei(g)) continue; const k = zahl(g.g); if (k !== '0' && !seen.has(k)) seen.set(k, g); } return [...seen.values()].sort((a, b) => a.g - b.g); }
+function planDraw() {
+  const on = view === 'plan' && !cur.whole && !sim; all('#dView button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'plan') === on)); $('plan').hidden = $('pInfo').hidden = !on; if (!on) { P = null; return; }
+  const LV = lagen(step), ids = LV[lev] || [], neu = ids.map(i => cur.bricks[i]), y = neu.length ? neu[0].y : 0, S = new Set(neu);
+  const old = cur.bricks.filter(b => b.s < step || (b.s === step && b.y < y - .02)), unter = old.filter(b => Math.abs(K.top(b) - y) < .03 && neu.some(n => K.overlap(b, n))), U = new Set(unter), neben = cur.bricks.filter(b => b.s < step).filter(b => b.y < y + .5 && K.top(b) > y + .5);
+  const f = box([...old, ...neu]); P = { f, neu, unter, neben, pale: old.filter(b => !U.has(b)).map(poly).join(''), G: gaps(neu, [...neu, ...neben]), z: 1, cx: (f.x0 + f.x1) / 2, cz: (f.z0 + f.z1) / 2, sel: null };
+  const kinds = ['f', 'e', 'u'].map(o => [o, neu.filter(b => b.o === o).length]).filter(q => q[1]);
+  $('pLage').textContent = `Lage ${lev + 1} von ${LV.length} in diesem Schritt: ${kinds.map(([o, n], i) => `${i ? n : count(n)} ${NAMES[o]}`).join(', ')}`;
+  const G = P.G.map(g => zahl(g.g)), more = G.length > 5; $('pDist').textContent = (y > .02 ? `Unterkante ${zahl(y)} cm über dem Tisch. ` : 'Liegt auf dem Tisch. ') + (G.length ? `${G.length > 1 ? 'Lücken' : 'Lücke'}: ${(more ? G.slice(0, 5) : G).join(' / ')} cm${more ? ' und weitere' : ''}.` : neu.length > 1 ? 'Für genaue Maße tippe einen Stein an.' : '');
+  $('pKey').textContent = `Himbeerrot: jetzt legen.${unter.length ? ' Gelb: liegt direkt darunter.' : ''} Unten ist vorne. Ein Kästchen ist 10 cm breit.${kinds.some(q => q[0] === 'u') ? ' Kreuz: hochkant.' : ''}${kinds.some(q => q[0] === 'e') ? ' Mittellinie: auf der Kante.' : ''}`;
+  $('pSel').textContent = 'Tippe auf einen Stein für seine Maße.'; planPaint(); }
+const pxu = () => { const e = $('pSvg'), w = e.clientWidth, h = e.clientHeight, f = P.f; return Math.min((w - 124) / Math.max(15, f.x1 - f.x0), (h - 128) / Math.max(15, f.z1 - f.z0)) * P.z; };
+function planPaint() { if (!P) return; const e = $('pSvg'), w = e.clientWidth, h = e.clientHeight; if (!w) return; const k = pxu(), f = P.f, X = x => (x - P.cx) * k + w / 2, Y = z => (z - P.cz) * k + h / 2 + 18, n1 = v => v.toFixed(1);
+  let g = ''; const c = 10 / .78, i0 = Math.ceil((P.cx - w / 2 / k - f.x0) / c), i1 = (P.cx + w / 2 / k - f.x0) / c, j0 = Math.ceil((f.z1 - P.cz - (h / 2 - 18) / k) / c), j1 = (f.z1 - P.cz + (h / 2 + 18) / k) / c;
+  for (let i = i0; i <= i1; i++) g += `M${n1(X(f.x0 + i * c))} 0V${h}`; for (let j = j0; j <= j1; j++) g += `M0 ${n1(Y(f.z1 - j * c))}H${w}`;
+  const q = (d, fill, st, sw) => `<path d="${d}" fill="${fill}" stroke="${st}" stroke-width="${sw}" vector-effect="non-scaling-stroke"/>`;
+  const mark = P.neu.map(b => { const C = K.corners(b), m = (a, b) => `${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2}`; return b.o === 'u' ? `M${C[0].join(' ')}L${C[2].join(' ')}M${C[1].join(' ')}L${C[3].join(' ')}` : b.o === 'e' ? `M${m(C[0], C[3])}L${m(C[1], C[2])}` : ''; }).join('');
+  const dim = (x1, y1, x2, y2, t, col = 'var(--ink)') => { const l = Math.hypot(x2 - x1, y2 - y1) || 1, a = (x2 - x1) / l * 5, b = (y2 - y1) / l * 5, d = `M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}M${n1(x1 - b)} ${n1(y1 + a)}l${n1(2 * b)} ${n1(-2 * a)}M${n1(x2 - b)} ${n1(y2 + a)}l${n1(2 * b)} ${n1(-2 * a)}`; return [`<path d="${d}" fill="none" stroke="var(--field)" stroke-width="5"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`, (x1 + x2) / 2, (y1 + y2) / 2, t]; };
+  const D = [], b = P.sel;
+  if (b) { const q = box([b]), mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2; if (q.x0 - f.x0 > .05) D.push(dim(X(f.x0), Y(mz), X(q.x0), Y(mz), zahl(q.x0 - f.x0) + ' cm')); if (f.z1 - q.z1 > .05) D.push(dim(X(mx), Y(q.z1), X(mx), Y(f.z1), zahl(f.z1 - q.z1) + ' cm')); }
+  else for (const a of P.G.slice(0, 8)) D.push(dim(X(a.p1[0]), Y(a.p1[1]), X(a.p2[0]), Y(a.p2[1]), zahl(a.g) + ' cm'));
+  D.push(dim(X(f.x0), Y(f.z1) + 20, X(f.x1), Y(f.z1) + 20, zahl(f.x1 - f.x0) + ' cm'), dim(X(f.x0) - 30, Y(f.z0), X(f.x0) - 30, Y(f.z1), zahl(f.z1 - f.z0) + ' cm'));
+  // Beschriftung nur, wo sie keine andere überdeckt; Außenmaße zuerst
+  const used = [], txt = [...D].reverse().map(([, x, y, t], i) => { const ww = t.length * 7.6 + 6, bx = Math.max(ww / 2 + 2, Math.min(w - ww / 2 - 2, x)); if (i > 1 || b) { if (used.some(u => Math.abs(u[0] - bx) < (u[2] + ww) / 2 && Math.abs(u[1] - y) < 17)) return ''; } used.push([bx, y, ww]); return `<text x="${n1(bx)}" y="${n1(y)}">${t}</text>`; }).join('');
+  e.innerHTML = `<path d="${g}" stroke="var(--fill)" fill="none"/><g transform="translate(${w / 2 - P.cx * k} ${h / 2 + 18 - P.cz * k}) scale(${k})">${q(P.pale, '#f6e8c6', '#d8bd8d', 1)}${q(P.unter.map(poly).join(''), 'var(--gelb)', '#a8791c', 1)}${P.neu.map(b => `<path d="${poly(b)}" fill="${b === P.sel ? '#7a1440' : '#d6336c'}" fill-opacity=".86" stroke="#43162b" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`).join('')}<path d="${mark}" stroke="#fff" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke"/></g>${D.map(d => d[0]).join('')}${txt}`; }
+// Mitte der neuen Steine. Liegt sie im Leeren (zwei Pfeiler), dann die Mitte der linken Gruppe.
+function ziel(L) { const m = k => L.reduce((s, b) => s + b[k], 0) / L.length; let c = [m('x'), m('z')]; for (let i = 0; i < 4; i++) { if (L.some(b => Math.hypot(b.x - c[0], b.z - c[1]) < 12)) break; const H = L.filter(b => b.x < c[0] - .1); L = H.length ? H : L.filter(b => b.z < c[1]); if (!L.length) break; c = [m('x'), m('z')]; } return c; }
+function planZoom(f, px, py) { if (!P) return; const e = $('pSvg'), k0 = pxu(), x = (px ?? e.clientWidth / 2) - e.clientWidth / 2, y = (py ?? e.clientHeight / 2 + 18) - e.clientHeight / 2 - 18, z = Math.max(1, Math.min(14, P.z * f)); 
+  if (px === undefined && P.z === 1 && f > 1) { [P.cx, P.cz] = ziel(P.sel ? [P.sel] : P.neu); } else { const k1 = k0 * z / P.z; P.cx += x / k0 - x / k1; P.cz += y / k0 - y / k1; }
+  P.z = z; if (z === 1) { P.cx = (P.f.x0 + P.f.x1) / 2; P.cz = (P.f.z0 + P.f.z1) / 2; } clampP(); planPaint(); }
+const clampP = () => { P.cx = Math.max(P.f.x0, Math.min(P.f.x1, P.cx)); P.cz = Math.max(P.f.z0, Math.min(P.f.z1, P.cz)); };
+$('pIn').onclick = () => planZoom(1.7); $('pOut').onclick = () => planZoom(1 / 1.7);
+function planTap(px, py) { const e = $('pSvg'), k = pxu(), x = (px - e.clientWidth / 2) / k + P.cx, z = (py - e.clientHeight / 2 - 18) / k + P.cz; let hit = null, best = 14 / k;
+  for (const b of P.neu) { const c = Math.cos(b.r * K.RAD), s = Math.sin(b.r * K.RAD), dx = x - b.x, dz = z - b.z, [l, w] = K.DIM[b.o], d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - l / 2), Math.max(0, Math.abs(-dx * s + dz * c) - w / 2)); if (d < best) { best = d; hit = b; } }
+  P.sel = hit; if (!hit) $('pSel').textContent = 'Tippe auf einen Stein für seine Maße.'; else { const q = box([hit]), r = ((hit.r % 180) + 180) % 180, t = Math.min(r, 180 - r), v = v => v < .05 ? '0' : zahl(v); $('pSel').textContent = `Dieser Stein: ${NAMES[hit.o]}, ${v(q.x0 - P.f.x0)} cm vom linken und ${v(P.f.z1 - q.z1)} cm vom vorderen Rand des Baus, ${t < .5 ? 'liegt quer von links nach rechts' : t > 89.5 ? 'zeigt von vorn nach hinten' : `${Math.round(t)}° schräg, ${r < 90 ? 'rechts nach vorn' : 'rechts nach hinten'}`}.`; } planPaint(); }
+{ const e = $('pSvg'), F = new Map(); let moved = 0, ask = 0; const at = q => { const r = e.getBoundingClientRect(); return [q.clientX - r.left, q.clientY - r.top]; }, paint = () => { ask ||= requestAnimationFrame(() => { ask = 0; planPaint(); }); };
+  e.onpointerdown = q => { e.setPointerCapture(q.pointerId); if (!F.size) moved = 0; F.set(q.pointerId, at(q)); if (F.size > 1) moved = 99; };
+  e.onpointermove = q => { const o = F.get(q.pointerId); if (!o || !P) return; const n = at(q), other = [...F].find(v => v[0] !== q.pointerId); F.set(q.pointerId, n); moved += Math.hypot(n[0] - o[0], n[1] - o[1]);
+    if (other) { const p = other[1], d = (a) => Math.hypot(a[0] - p[0], a[1] - p[1]) || 1; planZoom(d(n) / d(o), (n[0] + p[0]) / 2, (n[1] + p[1]) / 2); } else if (moved > 6 && P.z > 1) { const k = pxu(); P.cx -= (n[0] - o[0]) / k; P.cz -= (n[1] - o[1]) / k; clampP(); paint(); } };
+  e.onpointerup = e.onpointercancel = q => { const had = F.delete(q.pointerId); if (had && P && !F.size && moved <= 6 && q.type === 'pointerup') planTap(...at(q)); };
+  new ResizeObserver(paint).observe(e); }
+$('dView').onclick = e => { const v = e.target.dataset.v; if (!v || !cur) return; const p = prog(); if (v === 'plan') { const start = cur.whole ? p ? p.s : 0 : step; view = 'plan'; stepTo(start, false, p?.s === start ? p.l : 0); } else { view = '3d'; if (!cur.whole) stepTo(step); } };
+
+// ---------- Weiterbauen ----------
+let progs = new Map(), progT = 0, wake = null, wakeWant = false;
+const pid = () => own?.id || cur?.id, prog = () => { const p = progs.get(pid()); if (p && cur && p.s >= cur.labels.length) p.s = cur.labels.length - 1; return p; };
+const laid = (s, l) => cur.bricks.filter(b => b.s < s).length + lagen(s).slice(0, l).reduce((a, q) => a + q.length, 0);
+function setProg(s, l) { const id = pid(); progs.set(id, { id: 'p-' + id, kind: 'prog', of: id, name: cur.name, s, l, b: laid(s, l), n: cur.bricks.length, m: cur.labels.length, t: Date.now() }); clearTimeout(progT); const p = progs.get(id); progT = setTimeout(() => { progT = 0; persist(p).catch(() => {}); }, 500); }
+function progFlush() { if (!progT) return; clearTimeout(progT); progT = 0; const p = prog(); if (p) persist(p).catch(() => {}); }
+async function dropProg(id) { clearTimeout(progT); progT = 0; if (!progs.delete(id)) return; const s = await Store; await (queue = queue.catch(() => {}).then(() => s.del('p-' + id))); }
+function resume() { const p = prog(); if (p) stepTo(p.s, false, p.l); }
+function finish() { dropProg(pid()).catch(() => {}); if (own) { $('oDone').checked = true; dirtyOwn = true; flush(); toast('Geschafft! Der Bau ist als gebaut markiert.'); } else toast('Geschafft! Mit „Speichern“ kommt er samt Foto unter „Meine“.'); }
+async function awake() { wakeWant = !!(cur && !cur.whole && !sim && $('simBox').hidden && prog()?.s === step && document.visibilityState === 'visible'); if (!wakeWant) { const w = wake; wake = null; w?.release?.().catch(() => {}); return; }
+  if (wake || !navigator.wakeLock) return; wake = {}; try { const w = await navigator.wakeLock.request('screen'); if (!wakeWant) { wake = null; return w.release(); } wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); progDraw(); } catch { wake = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flush(); progFlush(); } awake(); });
+function progDraw() { if (!cur) return; const has = cur.bricks.length > 0, p = prog(), at = p && !cur.whole && step === p.s, go = $('gGo'), alt = $('gAlt'); $('prog').hidden = !has; if (!has) return;
+  $('gBar').hidden = $('gText').hidden = !p; if (p) { const b = laid(p.s, p.l), n = cur.bricks.length; $('gBar').firstChild.style.width = b / n * 100 + '%'; $('gText').textContent = `${b} von ${n} Steinen verbaut${at && wake?.release ? '. Der Bildschirm bleibt an.' : at ? '.' : `. Du bist bei Schritt ${p.s + 1}.`}`; }
+  go.hidden = !!at; go.textContent = !p ? 'Bau starten' : cur.whole ? `Weiterbauen bei Schritt ${p.s + 1}` : `Zurück zu Schritt ${p.s + 1}`; alt.hidden = !p || at; if (!alt.dataset.sure) alt.textContent = cur.whole ? 'Von vorn' : 'Hier weiterbauen'; else if (!cur.whole) { alt.dataset.sure = ''; alt.textContent = 'Hier weiterbauen'; } awakeSoon(); }
+const awakeSoon = () => { if (!wake || !prog() || cur.whole || step !== prog().s) awake(); };
+$('gGo').onclick = async () => { if (prog()) return resume(); if (!pid()) { const m = cur; $('gGo').disabled = true; try { const o = await keep(); if (cur !== m) return; openOwn(o); toast('Unter „Meine“ gespeichert, damit dein Stand erhalten bleibt.'); } catch { return toast('Speichern hat nicht geklappt.'); } finally { $('gGo').disabled = false; } } setProg(0, 0); stepTo(0); };
+$('gAlt').onclick = () => { const a = $('gAlt'); if (cur.whole) { if (!a.dataset.sure) { a.dataset.sure = 1; a.textContent = 'Wirklich von vorn?'; return; } a.dataset.sure = ''; setProg(0, 0); return stepTo(0); } setProg(step, lev); progDraw(); };
+function contDraw() { const L = [...progs.values()].filter(p => byId.has(p.of) || mine.some(o => o.id === p.of)).sort((a, b) => b.t - a.t); $('contBox').hidden = !L.length;
+  $('cont').innerHTML = L.map(p => { if (byId.has(p.of)) draw1(p.of); const o = mine.find(q => q.id === p.of); if (o && V && !o.photo && !o.th) { const m = unpack(o); if (m.bricks.length) o.th = thumbs[o.id + o.data.length] ||= V.thumb(m.bricks); } const im = byId.has(p.of) ? thumbs[p.of] : o.photo ? src(o.photo) : o.th;
+    return `<button data-id="${esc(p.of)}"><span class="pic">${im ? `<img src="${esc(im)}" alt="">` : ''}</span><span><h3>${esc(o?.name || p.name)}</h3><small class="soft">Schritt ${+p.s + 1} von ${+p.m}, ${+p.b} von ${+p.n} Steinen</small><span class="meter" style="display:block"><i style="width:${p.b / p.n * 100}%"></i></span></span></button>`; }).join(''); }
+$('cont').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = mine.find(q => q.id === b.dataset.id); o ? openOwn(o) : openModel(byId.get(b.dataset.id)); resume(); };
 
 // ---------- Umwerfen ----------
 let sim = null, tool = 'gross', game = null, simRun = 0;
-function simStop() { simRun++; if (sim) { sim.free(); sim = null; } game = null; V?.noBalls(); $('simBox').hidden = true; $('dBody').hidden = false; $('dStage').style.height = ''; }
+function simStop() { simRun++; if (sim) { sim.free(); sim = null; } game = null; V?.noBalls(); $('simBox').hidden = true; $('dView').hidden = false; $('dBody').hidden = false; $('dStage').style.height = ''; }
 async function simStart(g) {
   const m = cur, run = ++simRun; game = g ? { ...g, n: 0, over: false } : null; if (sim) { sim.free(); sim = null; } if (g) tool = g.spiel === 'zieh' ? 'zieh' : 'gross';
-  $('dBody').hidden = true; $('simBox').hidden = false; $('detail').scrollTop = 0; $('sDone').hidden = true; $('sTool').hidden = $('sShake').hidden = !!g; $('sEnd').textContent = g ? 'Zurück zur Challenge' : 'Zurück zur Anleitung'; $('sText').textContent = 'Die Physik wird geladen.';
+  $('dBody').hidden = true; $('dView').hidden = $('plan').hidden = true; awake(); $('simBox').hidden = false; $('detail').scrollTop = 0; $('sDone').hidden = true; $('sTool').hidden = $('sShake').hidden = !!g; $('sEnd').textContent = g ? 'Zurück zur Challenge' : 'Zurück zur Anleitung'; $('sText').textContent = 'Die Physik wird geladen.';
   let R; try { R = await SIM.load(); } catch { if (run === simRun) $('sText').textContent = 'Die Physik ließ sich nicht laden. Prüf deine Verbindung und tippe auf „Wieder aufbauen“.'; return; }
   if (run !== simRun || cur !== m) return; show(m.bricks); sim = SIM.Sim(R, K, m.bricks); mount($('dStage'), m.bricks, simTap); toolDraw(); let last = 0, acc = 0, said = '';
   const loop = t => { if (run !== simRun || !sim) return; acc = Math.min(.05, acc + (last ? (t - last) / 1000 : 0)); last = t; let did = 0; const quiet = sim.calm; while (acc >= 1 / 60) { acc -= 1 / 60; if (!quiet) { sim.step(); did = 1; } } if (did) V.pose(m.bricks, sim);
@@ -290,7 +379,7 @@ $('cDel').onclick = async () => { if ($('cDel').textContent === 'Challenge lösc
 
 // ---------- Baukasten ----------
 let E = null;
-function edit(m, o) { simStop(); flush(); E = { list: m.bricks.map(b => ({ ...b })), labels: [...m.labels], base: m.bricks.length, name: m.name, text: m.text, tip: m.tip, own: o, shot: m.shot, g: { x: 0, z: 0, o: 'f', r: 0 } }; cur = own = null; $('detail').hidden = true; $('editor').hidden = false; $('editor').scrollTop = 0; document.body.style.overflow = 'hidden'; mount($('eStage'), E.list, (x, z) => { E.g.x = Math.round(x * 2) / 2; E.g.z = Math.round(z * 2) / 2; ed(); }); ed(); }
+function edit(m, o) { simStop(); flush(); E = { list: m.bricks.map(b => ({ ...b })), labels: [...m.labels], base: m.bricks.length, name: m.name, text: m.text, tip: m.tip, own: o, shot: m.shot, g: { x: 0, z: 0, o: 'f', r: 0 } }; progFlush(); cur = own = null; awake(); $('detail').hidden = true; $('editor').hidden = false; $('editor').scrollTop = 0; document.body.style.overflow = 'hidden'; mount($('eStage'), E.list, (x, z) => { E.g.x = Math.round(x * 2) / 2; E.g.z = Math.round(z * 2) / 2; ed(); }); ed(); }
 function ed() { const g = E.g; g.y = K.drop(E.list, g); g.s = 1e6; const wob = K.check(E.list), ok = !K.check([...E.list, g]).includes(E.list.length); show(E.list, 1e7, wob); V?.ghost(g, ok);
   $('eInfo').innerHTML = `<b>${count(E.list.length)}</b>${wob.length ? `, <span class="bad">${wob.length} davon kippen</span>` : ''}. ${ok ? 'Dieser Stein liegt sicher.' : '<span class="bad">Dieser Stein würde kippen.</span>'}`;
   all('#eKind button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === g.o)); $('eUndo').disabled = !E.list.length; $('ePut').disabled = E.list.length >= 1000; }
@@ -307,20 +396,21 @@ $('eSave').onclick = async () => { if (!E.list.length) return toast('Setze zuers
 $('blank').onclick = $('blank2').onclick = () => edit({ bricks: [], labels: [] }, null); $('dEdit').onclick = () => edit(cur, own);
 
 // ---------- Sicherung ----------
-$('exp').onclick = async () => { const data = JSON.stringify({ kapla: 1, ergebnisse: scores, challenges: ownCh, bauten: mine.map(({ th, ...o }) => ({ ...o, photo: String(o.photo || '').startsWith('data:') ? o.photo : '' })) }), filename = 'kapla-sicherung.json'; const d = await use('downloads');
+$('exp').onclick = async () => { const data = JSON.stringify({ kapla: 1, staende: [...progs.values()], ergebnisse: scores, challenges: ownCh, bauten: mine.map(({ th, ...o }) => ({ ...o, photo: String(o.photo || '').startsWith('data:') ? o.photo : '' })) }), filename = 'kapla-sicherung.json'; const d = await use('downloads');
   try { if (d) await d.save({ filename, data }); else if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); } else toast('Sichern ist hier nicht möglich.'); } catch { toast('Die Sicherung wurde nicht gespeichert.'); } };
 $('imp').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.bauten)) throw 0; let n = 0; const okId = i => /^[\w-]{3,40}$/.test(i);
   for (const c of (Array.isArray(j.challenges) ? j.challenges : []).slice(0, 100)) if (okId(c.id) && !chals().some(q => q.id === c.id) && ['cm', 'Steine', 'Zeit'].includes(c.einheit)) { const o = mkChal(c.id, String(c.name || '').slice(0, 60), String(c.text || '').slice(0, 500), c.einheit, +c.minuten || 0, +c.t || Date.now()); await persist(o); if (!ownCh.some(q => q.id === o.id)) ownCh.push(o); n++; }
-  for (const c of (Array.isArray(j.ergebnisse) ? j.ergebnisse : []).slice(0, 1000)) if (okId(c.id) && okId(c.ch) && Number.isFinite(c.val) && !scores.some(q => q.id === c.id)) { const o = { id: c.id, kind: 'score', ch: c.ch, who: String(c.who || '?').slice(0, 24), val: c.val, t: +c.t || Date.now() }; await persist(o); if (!scores.some(q => q.id === o.id)) scores.push(o); n++; } const s = await Store;
+  for (const c of (Array.isArray(j.ergebnisse) ? j.ergebnisse : []).slice(0, 1000)) if (okId(c.id) && okId(c.ch) && Number.isFinite(c.val) && !scores.some(q => q.id === c.id)) { const o = { id: c.id, kind: 'score', ch: c.ch, who: String(c.who || '?').slice(0, 24), val: c.val, t: +c.t || Date.now() }; await persist(o); if (!scores.some(q => q.id === o.id)) scores.push(o); n++; }  const s = await Store;
+  for (const p of (Array.isArray(j.staende) ? j.staende : []).slice(0, 200)) if (okId(p.of) && !progs.has(p.of) && [p.s, p.l, p.b, p.n, p.m].every(v => Number.isInteger(v) && v >= 0)) { const o = { id: 'p-' + p.of, kind: 'prog', of: p.of, name: String(p.name || '').slice(0, 80), s: p.s, l: p.l, b: p.b, n: p.n, m: p.m, t: +p.t || Date.now() }; await persist(o); progs.set(o.of, o); n++; }
   for (const o of j.bauten.slice(0, 500)) { const m = unpack(o); m.bricks = m.bricks.filter(b => K.DIM[b.o] && [b.x, b.z, b.y, b.r, b.s].every(Number.isFinite)).slice(0, 1000); m.labels = (m.labels || []).map(String); let photo = ''; if (/^data:image\/jpeg;base64,/.test(o.photo)) { const t = atob(o.photo.split(',')[1]); photo = await photoRef(new Blob([Uint8Array.from(t, c => c.charCodeAt(0))], { type: 'image/jpeg' })).catch(() => ''); }
-    if (mine.some(q => q.id === o.id)) continue; await add({ name: String(o.name || '').slice(0, 80), text: String(o.text || ''), tip: String(o.tip || ''), ...m }, { id: /^[\w-]{3,40}$/.test(o.id) ? o.id : newId(), note: String(o.note || ''), done: !!o.done, photo }); n++; } mineDraw(); toast(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} geladen.` : 'Alles davon ist schon da.'); } catch { toast('Diese Datei ist keine Kapla-Sicherung.'); } };
+    if (mine.some(q => q.id === o.id)) continue; await add({ name: String(o.name || '').slice(0, 80), text: String(o.text || ''), tip: String(o.tip || ''), ...m }, { id: /^[\w-]{3,40}$/.test(o.id) ? o.id : newId(), note: String(o.note || ''), done: !!o.done, photo }); n++; } mineDraw(); contDraw(); toast(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} geladen.` : 'Alles davon ist schon da.'); } catch { toast('Diese Datei ist keine Kapla-Sicherung.'); } };
 
 // ---------- Start ----------
 $('tech').innerHTML = techs.map(g => card(g, count(g.n))).join(''); watchCards($('tech')); gallery(); heroDraw(); $('analyse').hidden = $('hintL').hidden = true; $('where').textContent = 'Lädt …';
 Store.then(s => { src = s.src; $('where').textContent = s.cloud ? 'Privat in deinem Claude-Konto gespeichert, auf allen deinen Geräten.' : 'Nur auf diesem Gerät gespeichert.';
-  s.watch(L => { if (!L) return toast('Deine Bauten konnten nicht geladen werden.'); scores = L.filter(o => o.kind === 'score'); ownCh = L.filter(o => o.kind === 'chal'); chalDraw(); mine = L.filter(o => !o.kind).sort((a, b) => b.t - a.t).map(o => own?.id === o.id ? own : o); if (!cur && !E) mineDraw(); }); }).catch(() => $('where').textContent = 'Speichern ist in diesem Browser nicht möglich.');
+  s.watch(L => { if (!L) return toast('Deine Bauten konnten nicht geladen werden.'); scores = L.filter(o => o.kind === 'score'); ownCh = L.filter(o => o.kind === 'chal'); chalDraw(); const wait = progT && prog(); progs = new Map(L.filter(o => o.kind === 'prog').map(o => [o.of, o])); if (wait) progs.set(wait.of, wait); mine = L.filter(o => !o.kind).sort((a, b) => b.t - a.t).map(o => own?.id === o.id ? own : o); contDraw(); if (!cur && !E) mineDraw(); }); }).catch(() => $('where').textContent = 'Speichern ist in diesem Browser nicht möglich.');
 use('sample').then(async s => { sample = s; $('askBox').hidden = !s; if (s) { const l = await s.limits().catch(() => null); $('analyse').hidden = $('hintL').hidden = !l?.images; if (shot && l?.images) $('shotState').textContent = ''; } });
 const boot = d => { if (d?.wish) $('wish').value = d.wish; if (d?.word) $('word').value = d.word; if (d?.find) { $('find').value = d.find; gallery(); } if (d?.hint) $('hint').value = d.hint; go(d?.tab || location.hash.slice(1) || 'entdecken', false); if (d?.chal) { clock = d.chal.clock; chalOpen(d.chal.id); } if (d?.E) { edit({ bricks: d.E.list, labels: d.E.labels, name: d.E.name, text: d.E.text, tip: d.E.tip }, d.E.own); E.base = d.E.base; E.g = d.E.g; ed(); } };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ tab, wish: $('wish').value, word: $('word').value, find: $('find').value, chal: ch && { id: ch.id, clock },  hint: $('hint').value, E: E && { ...E, shot: null } })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
-addEventListener('pagehide', flush);
+addEventListener('pagehide', () => { flush(); progFlush(); });
 }
