@@ -28,13 +28,13 @@ const V = (() => {
   const tone = i => [0xf3d29b, 0xeec688, 0xf6dbab, 0xe9be7e][(i * 7) % 4];
   function set(list, step = Infinity, bad = []) {
     let n = 0; const B = new Set(bad);
-    list.forEach((b, i) => { if (b.s > step || n >= MAX) return; place(M, b); inst.setMatrixAt(n, M.matrix); col.setHex(B.has(i) ? 0xb0124f : b.s === step ? 0xff6a3c : tone(i)).convertSRGBToLinear(); inst.setColorAt(n, col);
+    list.forEach((b, i) => { if (b.s > step || n >= MAX) return; place(M, b); inst.setMatrixAt(n, M.matrix); col.setHex(B.has(i) ? 0x4a2399 : b.s === step ? 0xd6336c : tone(i)).convertSRGBToLinear(); inst.setColorAt(n, col);
       for (let k = 0; k < 24; k++) { v.fromArray(unit, k * 3).applyMatrix4(M.matrix).toArray(edgePos, n * 72 + k * 3); } n++; });
     inst.count = n; inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     eg.setDrawRange(0, n * 24); eg.attributes.position.needsUpdate = true; draw();
   }
   // Einsturz: Lage aus der Simulation übernehmen
-  const ballM = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshLambertMaterial({ color: new THREE.Color(0xe8431a).convertSRGBToLinear() })); m.castShadow = true; m.visible = false; S.add(m); return m; });
+  const ballM = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshLambertMaterial({ color: new THREE.Color(0xc2255c).convertSRGBToLinear() })); m.castShadow = true; m.visible = false; S.add(m); return m; });
   function pose(list, sim) {
     list.forEach((b, i) => { const q = sim.pose(i), [l, w, h] = K.DIM[b.o]; if (q) { M.position.copy(q.p); M.quaternion.copy(q.q); M.scale.set(l - .06, h - .04, w - .06); } else M.scale.set(0, 0, 0); M.updateMatrix(); inst.setMatrixAt(i, M.matrix); for (let k = 0; k < 24; k++) v.fromArray(unit, k * 3).applyMatrix4(M.matrix).toArray(edgePos, i * 72 + k * 3); });
     inst.instanceMatrix.needsUpdate = eg.attributes.position.needsUpdate = true; const B = sim.balls.slice(-8); ballM.forEach((m, i) => { m.visible = !!B[i]; if (B[i]) { const p = sim.ballPose(B[i]); m.position.copy(p); m.scale.setScalar(p.r); } }); draw(); }
@@ -68,7 +68,7 @@ const V = (() => {
     const hit = ray.intersectObjects(inst.count ? [inst, floor] : [floor])[0]; if (hit) tap(hit.point.x, hit.point.z, { p: hit.point.clone(), i: hit.object === inst ? hit.instanceId : -1, cam: C.position.clone(), far: C.position.distanceTo(mid) }); } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.min(1200, Math.max(20, dist * Math.exp(e.deltaY * .001))); draw(); }, { passive: false });
-  return { set, mount, thumb, size, pose, noBalls() { ballM.forEach(m => m.visible = false); }, get yaw() { return yaw; }, ghost(b, ok) { ghost.visible = !!b; if (b) { place(ghost, b); ghost.material.color.setHex(ok ? 0xff6a3c : 0xb0124f).convertSRGBToLinear(); } draw(); }, refit(list) { fit(list, host.clientWidth / host.clientHeight); draw(); } };
+  return { set, mount, thumb, size, pose, noBalls() { ballM.forEach(m => m.visible = false); }, get yaw() { return yaw; }, ghost(b, ok) { ghost.visible = !!b; if (b) { place(ghost, b); ghost.material.color.setHex(ok ? 0xd6336c : 0x4a2399).convertSRGBToLinear(); } draw(); }, refit(list) { fit(list, host.clientWidth / host.clientHeight); draw(); } };
 })();
 if (!V) toast('3D wird auf diesem Gerät nicht unterstützt.');
 const mount = (el, list, tap) => V?.mount(el, list, tap), show = (...a) => V?.set(...a);
