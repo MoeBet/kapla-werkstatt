@@ -51,10 +51,26 @@ function inside(H, p) {
   return m;
 }
 const mean = P => [P.reduce((s, v) => s + v[0], 0) / P.length, P.reduce((s, v) => s + v[1], 0) / P.length];
-function contacts(list, b, i) {
-  const out = [];
-  list.forEach((o, j) => { if (j !== i && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } });
+// Steine nach Höhe ihrer Oberseite sortiert, damit nur echte Nachbarn geprüft werden
+const levels = list => { const M = new Map(); list.forEach((o, j) => { const k = Math.round(top(o) * 20); M.has(k) ? M.get(k).push(j) : M.set(k, [j]); }); return M; };
+function contacts(list, b, i, M) {
+  const out = [], y = Math.round(b.y * 20);
+  for (const k of [y - 1, y, y + 1]) for (const j of M.get(k) || []) { const o = list[j]; if (j !== i && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } }
   return out;
+}
+// Last auf Auflager verteilen: gleichmässig wie möglich, nie negativ (Kontakte in einer Linie sind erlaubt)
+function share(C, P) {
+  let act = C.map((_, i) => i); const w = C.map(() => 0);
+  while (act.length > 1) {
+    const k = act.length, m = mean(act.map(i => C[i])), px = P[0] - m[0], pz = P[1] - m[1]; let xx = 0, xz = 0, zz = 0;
+    for (const i of act) { const x = C[i][0] - m[0], z = C[i][1] - m[1]; xx += x * x; xz += x * z; zz += z * z; }
+    const h = (xx + zz) / 2, q = Math.hypot((xx - zz) / 2, xz), a = Math.atan2(2 * xz, xx - zz) / 2, u = [Math.cos(a), Math.sin(a)], g = (ev, x, z) => ev > 1e-3 * h + 1e-9 ? (px * x + pz * z) / ev : 0;
+    const g1 = g(h + q, u[0], u[1]), g2 = g(h - q, -u[1], u[0]);
+    const t = act.map(i => { const x = C[i][0] - m[0], z = C[i][1] - m[1]; return 1 / k + g1 * (x * u[0] + z * u[1]) + g2 * (z * u[0] - x * u[1]); }), low = Math.min(...t);
+    if (low >= -1e-6) { act.forEach((i, n) => w[i] = Math.max(0, t[n])); return w; }
+    act.splice(t.indexOf(low), 1);
+  }
+  w[act[0]] = 1; return w;
 }
 function solve3(M, v) {
   const A = M.map((r, i) => [...r, v[i]]);
@@ -66,7 +82,7 @@ function solve3(M, v) {
   return A.map((r, i) => r[3] / r[i]);
 }
 // Last auf Auflager verteilen: gleichmässig wie möglich, nie negativ
-function share(C, P) {
+function shareSoft(C, P) {
   let act = C.map((_, i) => i), w = C.map(() => 0);
   while (act.length > 1) {
     const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], e = [1, P[0], P[1]], k = act.length;
@@ -79,15 +95,17 @@ function share(C, P) {
   w[act[0]] = 1; return w;
 }
 // Statik-Check von oben nach unten. Liefert die Indizes der Steine, die kippen würden.
-function check(list, margin = 0.12) {
-  const load = list.map(b => ({ w: 1, x: b.x, z: b.z })), bad = [];
+// Zwei Arten, Lasten zu verteilen: Geht eine davon auf, steht der Bau.
+function check(list, margin = 0.12) { const a = pass(list, margin, share); if (!a.length) return a; const b = pass(list, margin, shareSoft); return b.length < a.length ? b : a; }
+function pass(list, margin, split) {
+  const load = list.map(b => ({ w: 1, x: b.x, z: b.z })), bad = [], M = levels(list);
   for (const i of list.map((_, i) => i).sort((a, b) => list[b].y - list[a].y)) {
     const b = list[i], L = load[i], P = [L.x, L.z];
     if (b.y < 0.01) { if (inside(corners(b), P) < margin) bad.push(i); continue; }
-    const cs = contacts(list, b, i);
+    const cs = contacts(list, b, i, M);
     if (!cs.length || inside(hull(cs.flatMap(c => c.p)), P) < margin) bad.push(i);
     if (!cs.length) continue;
-    const w = share(cs.map(c => c.c), P), q = [0, 0];
+    const w = split(cs.map(c => c.c), P), q = [0, 0];
     cs.forEach((c, k) => { q[0] += w[k] * c.c[0]; q[1] += w[k] * c.c[1]; });
     cs.forEach((c, k) => { const t = load[c.j], f = L.w * w[k]; if (f <= 0) return;
       const x = c.c[0] + P[0] - q[0], z = c.c[1] + P[1] - q[1];
@@ -96,7 +114,7 @@ function check(list, margin = 0.12) {
   return bad;
 }
 
-function Builder(max = 600) {
+function Builder(max = 1200) {
   const list = [], labels = []; let s = -1;
   const B = {
     list, labels,

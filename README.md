@@ -1,6 +1,6 @@
 # Kapla-Werkstatt
 
-Offline-App für Holzplättchen im Kapla-Format: 375 Bauanleitungen in 3D, Ideen-Würfel, Baukasten, Umwerfen und Challenges.
+Offline-App für Holzplättchen im Kapla-Format: 421 Bauanleitungen in 3D (bis 1000 Steine), Ideen-Würfel, Baukasten, Umwerfen und Challenges.
 
 - `docs/` ist die fertige App. GitHub Pages liefert den Hauptordner von `main` aus, `index.html` leitet dorthin weiter.
 - `src/` enthält den Quellcode. `node src/build.js` prüft die Statik aller Modelle und aktualisiert `docs/`.

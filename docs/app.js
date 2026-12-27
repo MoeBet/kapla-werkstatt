@@ -12,7 +12,7 @@ const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : P
 const V = (() => {
   let R; try { R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return null; }
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.outputEncoding = THREE.sRGBEncoding;
-  const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(28, 1, 1, 3000), MAX = 620;
+  const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(28, 1, 1, 3000), MAX = 1210;
   S.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, .72));
   const sun = new THREE.DirectionalLight(0xfff2dd, .78); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; S.add(sun, sun.target);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: .3 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
@@ -104,7 +104,7 @@ async function shrink(file, max = 1280) {
 const lazy = r => { let m; const get = () => m ||= K.build(r.f), n = K.N[r.id]; return { ...r, n, level: r.level || (n < 45 ? 1 : n < 130 ? 2 : 3), get bricks() { return get().bricks; }, get labels() { return get().labels; } }; };
 const guides = [...K.RECIPES, ...K.CATALOG].map(lazy), techs = K.TECH.map(lazy), byId = new Map([...guides, ...techs].map(g => [g.id, g])), thumbs = {};
 const LV = ['', 'leicht', 'mittel', 'aufwendig'], ARTS = ['Turm', 'Brücke', 'Haus', 'Burg', 'Weltwunder', 'Tier', 'Skulptur', 'Ding', 'Bild', 'Buchstabe', 'Aktion'], MANY = { Turm: 'Türme', Brücke: 'Brücken', Haus: 'Häuser', Burg: 'Burgen', Weltwunder: 'Berühmtes', Tier: 'Tiere', Skulptur: 'Skulpturen', Ding: 'Dinge', Bild: 'Legebilder', Buchstabe: 'Buchstaben', Aktion: 'Aktion' };
-let art = '', stock = Math.max(10, Math.min(600, +ls.get('kapla-stock', 200) || 200)), shown = 24;
+let art = '', stock = Math.max(10, Math.min(1000, +ls.get('kapla-stock', 200) || 200)), shown = 24;
 const card = (m, sub, pic) => `<button class="card" data-id="${esc(m.id)}"><span class="pic">${pic || (thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="">` : '')}</span><span><h3>${esc(m.name)}</h3><small class="soft">${esc(sub)}</small></span></button>`;
 const chips = (el, L, get, set) => { el.innerHTML = ['', ...L].map(a => `<button data-a="${a}" aria-pressed="${a === get()}">${a ? MANY[a] : 'Alle'}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.a); all('button', el).forEach(q => q.setAttribute('aria-pressed', q === b)); }; };
 const count = n => n + (n === 1 ? ' Stein' : ' Steine');
@@ -116,8 +116,8 @@ function draw1(id) { const g = byId.get(id); if (!V || !g) return; thumbs[id] ||
 const watchCards = el => all('.card', el).forEach(c => thumbs[c.dataset.id] || seen.observe(c));
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function gallery() {
-  const q = norm($('find').value.trim()), only = $('onlyFit').checked;
-  const L = guides.filter(g => (!art || g.art === art) && (!only || g.n <= stock) && (!q || norm(`${g.name} ${g.text} ${MANY[g.art]} ${g.art}`).includes(q))).sort((a, b) => (a.n > stock) - (b.n > stock));
+  const q = norm($('find').value.trim()), only = $('onlyFit').checked, size = $('size').value.split('-').map(Number);
+  const L = guides.filter(g => (!art || g.art === art) && (!only || g.n <= stock) && g.n >= size[0] && g.n <= size[1] && (!q || norm(`${g.name} ${g.text} ${MANY[g.art]} ${g.art}`).includes(q))).sort((a, b) => (a.n > stock) - (b.n > stock));
   $('guides').innerHTML = L.slice(0, shown).map(g => card(g, `${count(g.n)}, ${g.n > stock ? `${g.n - stock} fehlen dir` : LV[g.level]}`)).join('');
   $('hits').textContent = L.length ? `${L.length} ${L.length === 1 ? 'Bauwerk' : 'Bauwerke'}` : 'Nichts gefunden. Versuch ein anderes Wort oder nimm Filter weg.'; $('more').hidden = L.length <= shown; watchCards($('guides'));
   $('fit').textContent = `Steine. Reicht für ${guides.filter(g => g.n <= stock).length} von ${guides.length}.`;
@@ -125,9 +125,9 @@ function gallery() {
 const day = new Date(), hero = () => { const L = guides.filter(g => g.n <= stock && /Welt|Tier|Burg|Haus|Skulptur|Ding/.test(g.art)); return L.length ? L[Math.floor((day - new Date(day.getFullYear(), 0, 0)) / 864e5) * 37 % L.length] : guides[1]; };
 function heroDraw() { const h = hero(); draw1(h.id); $('heroText').textContent = `Heute: ${h.name}. ${h.text}`; $('heroPic').innerHTML = thumbs[h.id] ? `<img src="${thumbs[h.id]}" alt="${esc(h.name)} aus Holzplättchen">` : ''; }
 $('heroGo').onclick = $('heroPic').onclick = () => openModel(hero());
-let stockT; $('stock').value = stock; $('stock').oninput = e => { const v = +e.target.value; if (v >= 10 && v <= 600) { stock = Math.round(v); ls.set('kapla-stock', stock); clearTimeout(stockT); stockT = setTimeout(() => { gallery(); heroDraw(); }, 250); } };
+let stockT; $('stock').value = stock; $('stock').oninput = e => { const v = +e.target.value; if (v >= 10 && v <= 1000) { stock = Math.round(v); ls.set('kapla-stock', stock); clearTimeout(stockT); stockT = setTimeout(() => { gallery(); heroDraw(); }, 250); } };
 $('stock').onchange = e => e.target.value = stock;
-const again = () => { shown = 24; gallery(); }; $('find').oninput = $('onlyFit').onchange = again; $('more').onclick = () => { shown += 24; gallery(); };
+const again = () => { shown = 24; gallery(); }; $('find').oninput = $('onlyFit').onchange = $('size').onchange = again; $('more').onclick = () => { shown += 24; gallery(); };
 chips($('filter'), ARTS, () => art, a => { art = a; again(); });
 for (const i of ['guides', 'tech']) $(i).onclick = e => { const c = e.target.closest('.card'); if (c) openModel(byId.get(c.dataset.id)); };
 function mineDraw() {
@@ -187,7 +187,7 @@ Antworte nur mit JSON: {"erkannt":true,"name":"höchstens 4 Wörter","text":"1-2
 Ist kein solcher Bau zu sehen: {"erkannt":false,"text":"was stattdessen zu sehen ist"}`, { images: shot, cache: false });
   const box = $('result'); box.hidden = false;
   if (!r?.erkannt) { box.innerHTML = `<h2>Kein Kapla-Bau erkannt</h2><p>${esc(r?.text)}</p>`; return; }
-  const m = toModel(r, 600), photo = shot, li = a => (Array.isArray(a) ? a : []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join(''), s = Array.isArray(r.steine) ? r.steine.map(Number).filter(Number.isFinite) : [];
+  const m = toModel(r, 1000), photo = shot, li = a => (Array.isArray(a) ? a : []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join(''), s = Array.isArray(r.steine) ? r.steine.map(Number).filter(Number.isFinite) : [];
   box.innerHTML = `<h2>${esc(m.name)}</h2><p>${esc(m.text)}</p><dl><div><dt>Geschätzt</dt><dd>${s.length > 1 ? `${s[0]} bis ${s[1]}` : s[0] ?? '?'}</dd></div><div><dt>Im 3D-Modell</dt><dd>${m.bricks.length}</dd></div><div><dt>Höhe</dt><dd>${cm(heightOf(m.bricks))}</dd></div></dl>
 <h3>Techniken</h3><ul>${li(r.techniken)}</ul><h3>Stabilität</h3><p>${esc(r.stabil)}</p><h3>So könntest du weiterbauen</h3><ul>${li(r.naechstes)}</ul><button class="go">3D-Modell ansehen</button><small class="soft">Zahlen und Modell sind aus einem einzigen Foto geschätzt. Im Baukasten kannst du sie anpassen.</small>`;
   box.querySelector('button').onclick = () => { if (!m.bricks.length) return toast('Aus diesem Foto entstand kein Modell.'); m.shot = photo; openModel(m); }; box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -216,7 +216,7 @@ function close() { simStop(); flush(); $('detail').hidden = true; cur = own = nu
 $('dSave').onclick = async () => { $('dSave').disabled = true; try { const o = await add(cur, cur.shot ? { photo: await photoRef(cur.shot) } : {}); toast('Gespeichert unter „Meine“.'); openOwn(o); } catch { toast('Speichern hat nicht geklappt.'); } $('dSave').disabled = false; };
 $('dFix').onclick = async () => { const m = cur, b = $('dFix'); b.disabled = true; $('dCheck').textContent = 'Claude überarbeitet den Plan.'; try {
   const list = bad.slice(0, 25).map(i => { const q = m.bricks[i]; return `x${r3(q.x)} z${r3(q.z)} Höhe ${r3(q.y)} Lage ${q.o}: ${m.labels[q.s]}`; }).join('\n');
-  const n = toModel(await sample.json(`${SPEC}\n\nDieser Plan "${m.name}" ist instabil. Teile: ${JSON.stringify(m.parts)}\nDiese Steine kippen:\n${list}\nKorrigiere den Plan so, dass alles sicher aufliegt, und erhalte die Form. ${FORM}`, { cache: false }), 600);
+  const n = toModel(await sample.json(`${SPEC}\n\nDieser Plan "${m.name}" ist instabil. Teile: ${JSON.stringify(m.parts)}\nDiese Steine kippen:\n${list}\nKorrigiere den Plan so, dass alles sicher aufliegt, und erhalte die Form. ${FORM}`, { cache: false }), 1000);
   n.shot = m.shot; if (cur !== m) return; if (!n.bricks.length) throw 0; if (K.check(n.bricks).length >= bad.length) { openModel(m); toast('Die Überarbeitung war nicht stabiler. Der alte Plan bleibt.'); } else openModel(n); } catch (e) { if (cur === m) { $('dCheck').textContent = why(e); b.disabled = false; } } };
 // eigene Angaben sichern
 let dirtyOwn = false; function flush() { if (!own || !dirtyOwn) return; dirtyOwn = false; Object.assign(own, { name: $('oName').value.trim() || 'Mein Bau', note: $('oNote').value, done: $('oDone').checked }); $('dTitle').textContent = own.name; const { th, ...o } = own; const i = mine.findIndex(q => q.id === o.id); if (i >= 0) mine[i] = own; persist(o).catch(() => {}); }
@@ -291,7 +291,7 @@ let E = null;
 function edit(m, o) { simStop(); flush(); E = { list: m.bricks.map(b => ({ ...b })), labels: [...m.labels], base: m.bricks.length, name: m.name, text: m.text, tip: m.tip, own: o, shot: m.shot, g: { x: 0, z: 0, o: 'f', r: 0 } }; cur = own = null; $('detail').hidden = true; $('editor').hidden = false; $('editor').scrollTop = 0; document.body.style.overflow = 'hidden'; mount($('eStage'), E.list, (x, z) => { E.g.x = Math.round(x * 2) / 2; E.g.z = Math.round(z * 2) / 2; ed(); }); ed(); }
 function ed() { const g = E.g; g.y = K.drop(E.list, g); g.s = 1e6; const wob = K.check(E.list), ok = !K.check([...E.list, g]).includes(E.list.length); show(E.list, 1e7, wob); V?.ghost(g, ok);
   $('eInfo').innerHTML = `<b>${count(E.list.length)}</b>${wob.length ? `, <span class="bad">${wob.length} davon kippen</span>` : ''}. ${ok ? 'Dieser Stein liegt sicher.' : '<span class="bad">Dieser Stein würde kippen.</span>'}`;
-  all('#eKind button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === g.o)); $('eUndo').disabled = !E.list.length; $('ePut').disabled = E.list.length >= 600; }
+  all('#eKind button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === g.o)); $('eUndo').disabled = !E.list.length; $('ePut').disabled = E.list.length >= 1000; }
 $('ePut').onclick = () => { const { x, z, o, r, y } = E.g; E.list.push({ x, z, o, r, y, s: 0 }); ed(); const h = K.top(E.g); if (h > (E.seen || 10)) { E.seen = h + 12; V?.refit([...E.list, { ...E.g, y: E.g.y + 12 }]); } };
 $('eUndo').onclick = () => { E.list.pop(); E.base = Math.min(E.base, E.list.length); ed(); };
 $('eKind').onclick = e => { const o = e.target.dataset.o; if (o) { E.g.o = o; ed(); } };
@@ -310,7 +310,7 @@ $('exp').onclick = async () => { const data = JSON.stringify({ kapla: 1, ergebni
 $('imp').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.bauten)) throw 0; let n = 0; const okId = i => /^[\w-]{3,40}$/.test(i);
   for (const c of (Array.isArray(j.challenges) ? j.challenges : []).slice(0, 100)) if (okId(c.id) && !chals().some(q => q.id === c.id) && ['cm', 'Steine', 'Zeit'].includes(c.einheit)) { const o = mkChal(c.id, String(c.name || '').slice(0, 60), String(c.text || '').slice(0, 500), c.einheit, +c.minuten || 0, +c.t || Date.now()); await persist(o); if (!ownCh.some(q => q.id === o.id)) ownCh.push(o); n++; }
   for (const c of (Array.isArray(j.ergebnisse) ? j.ergebnisse : []).slice(0, 1000)) if (okId(c.id) && okId(c.ch) && Number.isFinite(c.val) && !scores.some(q => q.id === c.id)) { const o = { id: c.id, kind: 'score', ch: c.ch, who: String(c.who || '?').slice(0, 24), val: c.val, t: +c.t || Date.now() }; await persist(o); if (!scores.some(q => q.id === o.id)) scores.push(o); n++; } const s = await Store;
-  for (const o of j.bauten.slice(0, 500)) { const m = unpack(o); m.bricks = m.bricks.filter(b => K.DIM[b.o] && [b.x, b.z, b.y, b.r, b.s].every(Number.isFinite)).slice(0, 600); m.labels = (m.labels || []).map(String); let photo = ''; if (/^data:image\/jpeg;base64,/.test(o.photo)) { const t = atob(o.photo.split(',')[1]); photo = await photoRef(new Blob([Uint8Array.from(t, c => c.charCodeAt(0))], { type: 'image/jpeg' })).catch(() => ''); }
+  for (const o of j.bauten.slice(0, 500)) { const m = unpack(o); m.bricks = m.bricks.filter(b => K.DIM[b.o] && [b.x, b.z, b.y, b.r, b.s].every(Number.isFinite)).slice(0, 1000); m.labels = (m.labels || []).map(String); let photo = ''; if (/^data:image\/jpeg;base64,/.test(o.photo)) { const t = atob(o.photo.split(',')[1]); photo = await photoRef(new Blob([Uint8Array.from(t, c => c.charCodeAt(0))], { type: 'image/jpeg' })).catch(() => ''); }
     if (mine.some(q => q.id === o.id)) continue; await add({ name: String(o.name || '').slice(0, 80), text: String(o.text || ''), tip: String(o.tip || ''), ...m }, { id: /^[\w-]{3,40}$/.test(o.id) ? o.id : newId(), note: String(o.note || ''), done: !!o.done, photo }); n++; } mineDraw(); toast(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} geladen.` : 'Alles davon ist schon da.'); } catch { toast('Diese Datei ist keine Kapla-Sicherung.'); } };
 
 // ---------- Start ----------

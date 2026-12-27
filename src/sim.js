@@ -11,7 +11,7 @@ function Sim(R, K, list) {
     const c = w.createCollider(R.ColliderDesc.cuboid(l * S / 2 - .002, h * S / 2 - .001, d * S / 2 - .002).setFriction(.55).setRestitution(.08), B); owner.set(c.handle, i); return B; });
   const free = (i, v) => { if (loose.has(i) || gone.has(i)) return false; loose.add(i); body[i].setBodyType(R.RigidBodyType.Dynamic, true); if (v) body[i].setLinvel(v, true); asked = true; since = 0; return true; };
   // Was hält noch? Wiederholt prüfen, bis der feste Rest für sich allein steht.
-  function settle() { for (let n = 0; n < 60; n++) { const ix = list.map((_, i) => i).filter(i => !loose.has(i) && !gone.has(i)), bad = K.check(ix.map(i => list[i]), 0.02); if (!bad.length) break; bad.forEach(k => free(ix[k])); } asked = false; }
+  function settle() { asked = false; const t = Date.now(); for (;;) { const ix = list.map((_, i) => i).filter(i => !loose.has(i) && !gone.has(i)), bad = K.check(ix.map(i => list[i]), 0.02); if (!bad.length) break; bad.forEach(k => free(ix[k])); if (Date.now() - t > 12) return; } asked = false; }
   function near(i, p, r) { const b = list[i], [l, d, h] = K.DIM[b.o], c = Math.cos(b.r * K.RAD), s = Math.sin(b.r * K.RAD), x = p.x / S - start[i].x, z = p.z / S - start[i].z, y = p.y / S - start[i].y, a = Math.abs(x * c + z * s) - l / 2, q = Math.abs(z * c - x * s) - d / 2, e = Math.abs(y) - h / 2; return Math.hypot(Math.max(0, a), Math.max(0, q), Math.max(0, e)) < r; }
   const X = {
     balls, loose, gone, body,

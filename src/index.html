@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kapla-Werkstatt</title>
-<meta name="claude:search" content="Kapla-Werkstatt ist eine App für Holzplättchen im Kapla-Format: über 370 Bauanleitungen Schritt für Schritt in drehbarem 3D, mit Suche und Filtern, Bautechniken, ein Ideen-Würfel passend zum Steinvorrat, ein 3D-Baukasten Einsturz-Simulation, Challenges mit Stoppuhr und Bestenliste und Foto-Auswertung eines echten Baus. Eigene Bauten werden mit Foto und Notizen gespeichert. Blaue Bühne, helle Holzsteine, untere Navigation wie in einer iPhone-App.">
+<meta name="claude:search" content="Kapla-Werkstatt ist eine App für Holzplättchen im Kapla-Format: über 420 Bauanleitungen bis 1000 Steine, darunter weite Bogenbrücken und mannshohe Türme, Schritt für Schritt in drehbarem 3D, mit Suche und Filtern, Bautechniken, ein Ideen-Würfel passend zum Steinvorrat, ein 3D-Baukasten Einsturz-Simulation, Challenges mit Stoppuhr und Bestenliste und Foto-Auswertung eines echten Baus. Eigene Bauten werden mit Foto und Notizen gespeichert. Blaue Bühne, helle Holzsteine, untere Navigation wie in einer iPhone-App.">
 <!--pwa-->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1430);--ink:light-dark(#101a3a,#eef1ff);--soft:light-dark(#4c5679,#a9b3d8);--line:light-dark(#d5daea,#2b3765);--fill:light-dark(#edf0fa,#1a2550);--blue:light-dark(#2450c8,#1c3c9c);--link:light-dark(#2450c8,#9db6ff);--pine:#f0cd92;--red:light-dark(#cf3413,#ff7a55)}
@@ -67,9 +67,9 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
   <div><button class="go" id="heroGo">Bau des Tages starten</button></div></div></div>
   <div class="pad stack">
     <h2>Bauanleitungen</h2>
-    <label class="row"><span>Mein Vorrat</span><input id="stock" type="number" inputmode="numeric" min="10" max="600" style="width:100px"><span class="soft" id="fit" style="font-weight:400"></span></label>
+    <label class="row"><span>Mein Vorrat</span><input id="stock" type="number" inputmode="numeric" min="10" max="1000" style="width:100px"><span class="soft" id="fit" style="font-weight:400"></span></label>
     <label>Suchen<input id="find" type="search" maxlength="40" placeholder="Zum Beispiel: Pferd, Kirche, Domino" autocomplete="off"></label>
-    <div class="chips" id="filter"></div><label class="check"><input type="checkbox" id="onlyFit">Nur was mein Vorrat hergibt</label><p class="soft" id="hits" role="status"></p><div class="grid" id="guides"></div><button id="more" hidden>Mehr zeigen</button>
+    <div class="chips" id="filter"></div><label class="row"><span>Größe</span><select id="size" class="grow"><option value="0-9999">Alle Größen</option><option value="0-100">Bis 100 Steine</option><option value="101-300">101 bis 300 Steine</option><option value="301-600">301 bis 600 Steine</option><option value="601-1000">601 bis 1000 Steine</option></select></label><label class="check"><input type="checkbox" id="onlyFit">Nur was mein Vorrat hergibt</label><p class="soft" id="hits" role="status"></p><div class="grid" id="guides"></div><button id="more" hidden>Mehr zeigen</button>
     <h2 style="margin-top:20px">Techniken</h2><p class="soft">Sechs Prinzipien, aus denen fast alles entsteht.</p><div class="grid" id="tech"></div>
     <h2 style="margin-top:20px">Mehr im Netz</h2><p class="soft">Seiten anderer Anbieter, teils auf Französisch oder Englisch, teils kostenpflichtig.</p><ul class="links">
 <li><a href="https://woodels.com/fr/modeles" target="_blank" rel="noopener">Woodels</a> Modellkatalog mit Schritten</li>
@@ -154,5 +154,5 @@ summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}details fo
  <form id="cForm" class="stack"><h3>Ergebnis eintragen</h3><div class="two"><label>Wer?<input id="cWho" maxlength="24" list="names" autocomplete="off" required></label><label id="cValL"><span></span><input id="cVal" autocomplete="off" required></label></div><datalist id="names"></datalist><button>Eintragen</button></form>
  <h3>Bestenliste</h3><ol id="cBest"></ol><p class="soft" id="cNone">Noch kein Ergebnis. Leg vor!</p><button id="cDel" hidden>Challenge löschen</button></div></div>
 <div id="toast" hidden role="status"></div>
-<script src="models.js"></script><script src="catalog.js"></script><script src="counts.js"></script><script src="three.min.js"></script><script src="sim.js"></script><script src="challenges.js"></script><script src="app.js"></script>
+<script src="models.js"></script><script src="catalog.js"></script><script src="gross.js"></script><script src="counts.js"></script><script src="three.min.js"></script><script src="sim.js"></script><script src="challenges.js"></script><script src="app.js"></script>
 </body></html>
