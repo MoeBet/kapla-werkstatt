@@ -2,16 +2,17 @@
 // Lage: f = flach, e = auf der Kante, u = hochkant. r = Drehung der langen Seite in Grad.
 // Jeder Stein "fällt" auf das, was unter ihm liegt: y wird berechnet, nie angegeben.
 (function (root) {
-// s = schräg angelehnt: Fuß an einem Anschlagstein, Kopf an einer Wand. r zeigt vom Fuß zum Kopf. DIM ist dann der Platzbedarf, REAL der Stein selbst.
-const RAD = Math.PI / 180, EPS = 0.02, TILT = 37.56 * RAD, TS = Math.sin(TILT), TC = Math.cos(TILT);
-const DIM = { f: [15, 3, 1], e: [15, 1, 3], u: [3, 1, 15], s: [15 * TC + TS, 3, 15 * TS + TC] }, REAL = { ...DIM, s: [15, 3, 1] };
+// s, t = schräg angelehnt, flacher (38°) und steiler (47°): Fuß an einem Anschlagstein, Kopf an einer Wand. r zeigt vom Fuß zum Kopf. DIM ist dann der Platzbedarf, REAL der Stein selbst.
+const RAD = Math.PI / 180, EPS = 0.02, TILT = { s: 37.56 * RAD, t: 46.78 * RAD }, span = o => [15 * Math.cos(TILT[o]) + Math.sin(TILT[o]), 3, 15 * Math.sin(TILT[o]) + Math.cos(TILT[o])];
+const DIM = { f: [15, 3, 1], e: [15, 1, 3], u: [3, 1, 15], s: span('s'), t: span('t') }, REAL = { ...DIM, s: [15, 3, 1], t: [15, 3, 1] };
 
+const FOOT = [3, 1.2, 1];
 function corners(b, shrink = 0) {
-  const [l, w] = DIM[b.o], c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD), a = l / 2 - shrink, d = w / 2 - shrink;
+  const [l, w] = DIM[b.o] || FOOT, c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD), a = l / 2 - shrink, d = w / 2 - shrink;
   return [[a, d], [-a, d], [-a, -d], [a, -d]].map(([p, q]) => [b.x + p * c - q * s, b.z + p * s + q * c]);
 }
 function overlap(a, b) {
-  const reach = i => Math.hypot(DIM[i.o][0], DIM[i.o][1]) / 2;
+  const reach = i => { const d = DIM[i.o] || FOOT; return Math.hypot(d[0], d[1]) / 2; };
   if (Math.hypot(a.x - b.x, a.z - b.z) > reach(a) + reach(b)) return false;
   const A = corners(a, EPS), B = corners(b, EPS);
   for (const r of [a.r, a.r + 90, b.r, b.r + 90]) {
@@ -21,7 +22,9 @@ function overlap(a, b) {
   return true;
 }
 const top = b => b.y + DIM[b.o][2];
-const drop = (list, b) => list.reduce((y, o) => top(o) > y && overlap(o, b) ? top(o) : y, 0);
+// Ein schräger Stein ruht nur auf seinem Fuß
+const foot = b => { if (!TILT[b.o]) return b; const k = DIM[b.o][0] / 2 - Math.sin(TILT[b.o]); return { x: b.x - k * Math.cos(b.r * RAD), z: b.z - k * Math.sin(b.r * RAD), r: b.r + 90, o: 'e0' }; };
+const drop = (list, b) => { const f = foot(b); return list.reduce((y, o) => top(o) > y && overlap(o, f) ? top(o) : y, 0); };
 
 // Schnittfläche zweier konvexer Vierecke (Sutherland-Hodgman)
 function clip(A, B) {
@@ -56,10 +59,10 @@ const mean = P => [P.reduce((s, v) => s + v[0], 0) / P.length, P.reduce((s, v) =
 const levels = list => { const M = new Map(); list.forEach((o, j) => { const k = Math.round(top(o) * 20); M.has(k) ? M.get(k).push(j) : M.set(k, [j]); }); return M; };
 const strip = (b, p0, p1) => { const c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD); return [[p1, 1.5], [p0, 1.5], [p0, -1.5], [p1, -1.5]].map(([p, q]) => [b.x + p * c - q * s, b.z + p * s + q * c]); };
 // Lehnt der Kopf eines schrägen Steins an etwas?
-function leans(list, b) { const h = b.y + 15 * TS - .05, S = strip(b, DIM.s[0] / 2, DIM.s[0] / 2 + .4); return list.some(o => o !== b && o.o !== 's' && o.y < h && top(o) > h && clip(corners(o), S).length > 2); }
+function leans(list, b) { const h = b.y + 15 * Math.sin(TILT[b.o]) - .05, W = DIM[b.o][0] / 2, S = strip(b, W, W + .4); return list.some(o => o !== b && !TILT[o.o] && o.y < h && top(o) > h && clip(corners(o), S).length > 2); }
 function contacts(list, b, i, M) {
   const out = [], y = Math.round(b.y * 20);
-  for (const k of [y - 1, y, y + 1]) for (const j of M.get(k) || []) { const o = list[j]; if (j !== i && o.o !== 's' && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(b.o === 's' ? strip(b, -DIM.s[0] / 2, -DIM.s[0] / 2 + 2 * TS) : corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } }
+  for (const k of [y - 1, y, y + 1]) for (const j of M.get(k) || []) { const o = list[j]; if (j !== i && !TILT[o.o] && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(TILT[b.o] ? strip(b, -DIM[b.o][0] / 2, -DIM[b.o][0] / 2 + 2 * Math.sin(TILT[b.o])) : corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } }
   return out;
 }
 // Last auf Auflager verteilen: gleichmässig wie möglich, nie negativ (Kontakte in einer Linie sind erlaubt)
@@ -100,12 +103,27 @@ function shareSoft(C, P) {
 }
 // Statik-Check von oben nach unten. Liefert die Indizes der Steine, die kippen würden.
 // Zwei Arten, Lasten zu verteilen: Geht eine davon auf, steht der Bau.
-function check(list, margin = 0.12) { const a = pass(list, margin, share); if (!a.length) return a; const b = pass(list, margin, shareSoft); return b.length < a.length ? b : a; }
+// Reicht beides nicht (Auskragung mit Gegengewicht), rechnet balanced() das Gleichgewicht genau nach.
+function check(list, margin = 0.12, exact = true) { let a = pass(list, margin, share); if (!a.length) return a; const b = pass(list, margin, shareSoft); if (b.length < a.length) a = b; return a.length && exact && a.length < list.length / 4 && balanced(list) ? [] : a; }
+// Stützkräfte an allen Auflageecken (10 % eingerückt) so lange ausgleichen, bis kein Stein mehr sinkt oder kippt.
+function balanced(list) {
+  const n = list.length, hi = Math.max(...list.map(b => b.y)), im = list.map(b => 1.05 ** (b.y - hi)), R = new Float64Array(n * 3), I = .05, L = [], M = levels(list), C = list.map(b => foot(b));
+  for (const i of list.map((_, i) => i).sort((a, b) => list[b].y - list[a].y)) { const b = list[i], c = C[i]; R[i * 3] = -1; if (TILT[b.o] && !leans(list, b)) return false;
+    const S = b.y < .01 ? [{ j: -1, p: corners(c) }] : contacts(list, b, i, M); if (!S.length) return false;
+    for (const { j, p } of S) { const m = mean(p); for (const q of p) { const x = m[0] + .9 * (q[0] - m[0]), z = m[1] + .9 * (q[1] - m[1]), ax = x - c.x, az = z - c.z, bx = j < 0 ? 0 : x - C[j].x, bz = j < 0 ? 0 : z - C[j].z;
+      L.push([i * 3, j * 3, ax, az, bx, bz, 1.5 / (im[i] * (1 + I * (ax * ax + az * az)) + (j < 0 ? 0 : im[j] * (1 + I * (bx * bx + bz * bz)))), 0, im[i], j < 0 ? 0 : im[j]]); } } }
+  for (let s = 1; s <= 1600; s++) {
+    for (const c of L) { const i = c[0], j = c[1]; let u = c[8] * (R[i] + I * (c[2] * R[i + 1] + c[3] * R[i + 2])); if (j >= 0) u -= c[9] * (R[j] + I * (c[4] * R[j + 1] + c[5] * R[j + 2]));
+      const d = Math.max(0, c[7] - u * c[6]) - c[7]; if (!d) continue; c[7] += d; R[i] += d; R[i + 1] += d * c[2]; R[i + 2] += d * c[3]; if (j >= 0) { R[j] -= d; R[j + 1] -= d * c[4]; R[j + 2] -= d * c[5]; } }
+    if (s % 50 === 0) { let m = 0; for (let i = 0; i < n * 3; i++) m = Math.max(m, Math.abs(R[i]) / (i % 3 ? 7 : 1)); if (m < .04) return true; }
+  }
+  return false;
+}
 function pass(list, margin, split) {
-  const load = list.map(b => { const k = b.o === 's' ? DIM.s[0] / 2 - TS : 0; return { w: 1, x: b.x - k * Math.cos(b.r * RAD), z: b.z - k * Math.sin(b.r * RAD) }; }), bad = [], M = levels(list);
+  const load = list.map(b => { const k = TILT[b.o] ? DIM[b.o][0] / 2 - Math.sin(TILT[b.o]) : 0; return { w: 1, x: b.x - k * Math.cos(b.r * RAD), z: b.z - k * Math.sin(b.r * RAD) }; }), bad = [], M = levels(list);
   for (const i of list.map((_, i) => i).sort((a, b) => list[b].y - list[a].y)) {
     const b = list[i], L = load[i], P = [L.x, L.z];
-    if (b.o === 's' && !leans(list, b)) { bad.push(i); continue; }
+    if (TILT[b.o] && !leans(list, b)) { bad.push(i); continue; }
     if (b.y < 0.01) { if (inside(corners(b), P) < margin) bad.push(i); continue; }
     const cs = contacts(list, b, i, M);
     if (!cs.length || inside(hull(cs.flatMap(c => c.p)), P) < margin) bad.push(i);
@@ -246,7 +264,7 @@ function idea(max, art, rand = Math.random, min = 0) {
   const pool = IDEAS.filter(i => !art || i.art === art); let best = null;
   for (let t = 0; t < 400 && (t < 20 || Date.now() - t0 < 900); t++) {
     const [name, text, f] = pick(pool, rand).make(rand), m = build(f), n = m.bricks.length;
-    if (n > max || n < min || check(m.bricks).length) continue;
+    if (n > max || n < min || check(m.bricks, .12, false).length) continue;
     const c = { name, text, tip: 'Fang klein an: Wenn die ersten drei Lagen genau sitzen, wird der Rest leicht.', ...m };
     if (n >= max * .45) return c;
     if (!best || n > best.bricks.length) best = c;

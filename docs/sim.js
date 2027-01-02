@@ -4,14 +4,14 @@
 const S = .1, DT = 1 / 60, me = typeof document === 'object' && document.currentScript ? document.currentScript.src : '';
 let lib; const load = () => lib ||= import(new URL('rapier.js', me).href).then(async R => { await R.init(); return R; }).catch(e => { lib = null; throw e; });
 function Sim(R, K, list) {
-  const w = new R.World({ x: 0, y: -40, z: 0 }), balls = [], gone = new Set(), loose = new Set(); let since = 0, shake = 0, asked = true;
+  const w = new R.World({ x: 0, y: -40, z: 0 }), balls = [], gone = new Set(), loose = new Set(); let since = 0, shake = 0, asked = true, exact = K.check(list, .02, false).length > 0; // nur bei Gegengewichts-Bauten genau rechnen, und nur solange sie heil sind
   const table = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -1, 0)); w.createCollider(R.ColliderDesc.cuboid(200, 1, 200).setFriction(.8), table);
   const owner = new Map(), start = list.map(b => ({ x: b.x, y: b.y + K.DIM[b.o][2] / 2, z: b.z }));
-  const body = list.map((b, i) => { const [l, d, h] = K.REAL[b.o], a = -b.r * K.RAD / 2, t = b.o === 's' ? K.TILT / 2 : 0, B = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(start[i].x * S, start[i].y * S, start[i].z * S).setRotation({ x: Math.sin(a) * Math.sin(t), y: Math.sin(a) * Math.cos(t), z: Math.cos(a) * Math.sin(t), w: Math.cos(a) * Math.cos(t) }).setAngularDamping(.4));
+  const body = list.map((b, i) => { const [l, d, h] = K.REAL[b.o], a = -b.r * K.RAD / 2, t = (K.TILT[b.o] || 0) / 2, B = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(start[i].x * S, start[i].y * S, start[i].z * S).setRotation({ x: Math.sin(a) * Math.sin(t), y: Math.sin(a) * Math.cos(t), z: Math.cos(a) * Math.sin(t), w: Math.cos(a) * Math.cos(t) }).setAngularDamping(.4));
     const c = w.createCollider(R.ColliderDesc.cuboid(l * S / 2 - .002, h * S / 2 - .001, d * S / 2 - .002).setFriction(.55).setRestitution(.08), B); owner.set(c.handle, i); return B; });
   const free = (i, v) => { if (loose.has(i) || gone.has(i)) return false; loose.add(i); body[i].setBodyType(R.RigidBodyType.Dynamic, true); if (v) body[i].setLinvel(v, true); asked = true; since = 0; return true; };
   // Was hält noch? Wiederholt prüfen, bis der feste Rest für sich allein steht.
-  function settle() { asked = false; const t = Date.now(); for (;;) { const ix = list.map((_, i) => i).filter(i => !loose.has(i) && !gone.has(i)), bad = K.check(ix.map(i => list[i]), 0.02); if (!bad.length) break; bad.forEach(k => free(ix[k])); if (Date.now() - t > 12) return; } asked = false; }
+  function settle() { asked = false; const t = Date.now(); for (;;) { const ix = list.map((_, i) => i).filter(i => !loose.has(i) && !gone.has(i)), bad = K.check(ix.map(i => list[i]), 0.02, exact); if (!bad.length) break; exact = false; bad.forEach(k => free(ix[k])); if (Date.now() - t > 12) return; } asked = false; }
   function near(i, p, r) { const b = list[i], [l, d, h] = K.DIM[b.o], c = Math.cos(b.r * K.RAD), s = Math.sin(b.r * K.RAD), x = p.x / S - start[i].x, z = p.z / S - start[i].z, y = p.y / S - start[i].y, a = Math.abs(x * c + z * s) - l / 2, q = Math.abs(z * c - x * s) - d / 2, e = Math.abs(y) - h / 2; return Math.hypot(Math.max(0, a), Math.max(0, q), Math.max(0, e)) < r; }
   const X = {
     balls, loose, gone, body,

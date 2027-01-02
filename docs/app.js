@@ -23,7 +23,7 @@ const V = (() => {
   const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x7a4d1c, transparent: true, opacity: .5 })); edges.frustumCulled = false; S.add(edges);
   const ghost = new THREE.Mesh(box, new THREE.MeshLambertMaterial({ transparent: true, opacity: .8 })); ghost.visible = false; S.add(ghost);
   const unit = new THREE.EdgesGeometry(box).attributes.position.array, M = new THREE.Object3D(), v = new THREE.Vector3(), col = new THREE.Color();
-  const place = (o, b) => { const [l, w, h] = K.REAL[b.o]; o.position.set(b.x, b.y + K.DIM[b.o][2] / 2, b.z); o.rotation.set(0, -b.r * K.RAD, b.o === 's' ? K.TILT : 0); o.scale.set(l - .06, h - .04, w - .06); o.updateMatrix(); };
+  const place = (o, b) => { const [l, w, h] = K.REAL[b.o]; o.position.set(b.x, b.y + K.DIM[b.o][2] / 2, b.z); o.rotation.set(0, -b.r * K.RAD, K.TILT[b.o] || 0); o.scale.set(l - .06, h - .04, w - .06); o.updateMatrix(); };
   let yaw = .6, pitch = .42, dist = 90, mid = new THREE.Vector3(), host = null, tap = null, dirty = false;
   const tone = i => [0xf3d29b, 0xeec688, 0xf6dbab, 0xe9be7e][(i * 7) % 4];
   function set(list, step = Infinity, bad = []) {
@@ -234,7 +234,7 @@ $('oDel').onclick = async () => { if ($('oDel').textContent === 'Löschen') retu
 // ---------- Lagenplan ----------
 // Lagen eines Schritts: Steine mit gleicher Unterkante, von unten nach oben
 function lagen(s) { const C = cur.lagen ||= []; if (C[s]) return C[s]; const M = new Map(); cur.bricks.forEach((b, i) => { if (b.s !== s) return; const k = Math.round(b.y * 20); M.has(k) ? M.get(k).push(i) : M.set(k, [i]); }); return C[s] = [...M].sort((a, b) => a[0] - b[0]).map(q => q[1]); }
-const NAMES = { f: 'flach', e: 'auf der Kante', u: 'hochkant', s: 'schräg angelehnt' }, zahl = u => { const v = u * .78; return v.toFixed(1).replace(/\.0$/, '').replace('.', ','); };
+const NAMES = { f: 'flach', e: 'auf der Kante', u: 'hochkant', s: 'schräg angelehnt', t: 'steil angelehnt' }, zahl = u => { const v = u * .78; return v.toFixed(1).replace(/\.0$/, '').replace('.', ','); };
 let P = null; // sichtbare Lage samt Ausschnitt
 const box = L => { let a = Infinity, b = a, c = -a, d = -a; for (const q of L) for (const [x, z] of K.corners(q)) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); } return { x0: a, z0: b, x1: c, z1: d }; };
 const poly = b => 'M' + K.corners(b).map(q => q.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z';
@@ -255,17 +255,17 @@ function planDraw() {
   const LV = lagen(step), ids = LV[lev] || [], neu = ids.map(i => cur.bricks[i]), y = neu.length ? neu[0].y : 0, S = new Set(neu);
   const old = cur.bricks.filter(b => b.s < step || (b.s === step && b.y < y - .02)), unter = old.filter(b => Math.abs(K.top(b) - y) < .03 && neu.some(n => K.overlap(b, n))), U = new Set(unter), neben = cur.bricks.filter(b => b.s < step).filter(b => b.y < y + .5 && K.top(b) > y + .5);
   const f = box([...old, ...neu]); P = { f, neu, unter, neben, pale: old.filter(b => !U.has(b)).map(poly).join(''), G: gaps(neu, [...neu, ...neben]), z: 1, cx: (f.x0 + f.x1) / 2, cz: (f.z0 + f.z1) / 2, sel: null };
-  const kinds = ['f', 'e', 'u', 's'].map(o => [o, neu.filter(b => b.o === o).length]).filter(q => q[1]);
+  const kinds = ['f', 'e', 'u', 's', 't'].map(o => [o, neu.filter(b => b.o === o).length]).filter(q => q[1]);
   $('pLage').textContent = `Lage ${lev + 1} von ${LV.length} in diesem Schritt: ${kinds.map(([o, n], i) => `${i ? n : count(n)} ${NAMES[o]}`).join(', ')}`;
   const G = P.G.map(g => zahl(g.g)), more = G.length > 5; $('pDist').textContent = (y > .02 ? `Unterkante ${zahl(y)} cm über dem Tisch. ` : 'Liegt auf dem Tisch. ') + (G.length ? `${G.length > 1 ? 'Lücken' : 'Lücke'}: ${(more ? G.slice(0, 5) : G).join(' / ')} cm${more ? ' und weitere' : ''}.` : neu.length > 1 ? 'Für genaue Maße tippe einen Stein an.' : '');
-  $('pKey').textContent = `Himbeerrot: jetzt legen.${unter.length ? ' Gelb: liegt direkt darunter.' : ''} Unten ist vorne. Ein Kästchen ist 10 cm breit.${kinds.some(q => q[0] === 'u') ? ' Kreuz: hochkant.' : ''}${kinds.some(q => q[0] === 'e') ? ' Mittellinie: auf der Kante.' : ''}${kinds.some(q => q[0] === 's') ? ' Pfeil: schräg angelehnt, die Spitze liegt oben.' : ''}`;
+  $('pKey').textContent = `Himbeerrot: jetzt legen.${unter.length ? ' Gelb: liegt direkt darunter.' : ''} Unten ist vorne. Ein Kästchen ist 10 cm breit.${kinds.some(q => q[0] === 'u') ? ' Kreuz: hochkant.' : ''}${kinds.some(q => q[0] === 'e') ? ' Mittellinie: auf der Kante.' : ''}${kinds.some(q => K.TILT[q[0]]) ? ' Pfeil: schräg angelehnt, die Spitze liegt oben.' : ''}`;
   $('pSel').textContent = 'Tippe auf einen Stein für seine Maße.'; planPaint(); }
 const pxu = () => { const e = $('pSvg'), w = e.clientWidth, h = e.clientHeight, f = P.f; return Math.min((w - 124) / Math.max(15, f.x1 - f.x0), (h - 128) / Math.max(15, f.z1 - f.z0)) * P.z; };
 function planPaint() { if (!P) return; const e = $('pSvg'), w = e.clientWidth, h = e.clientHeight; if (!w) return; const k = pxu(), f = P.f, X = x => (x - P.cx) * k + w / 2, Y = z => (z - P.cz) * k + h / 2 + 18, n1 = v => v.toFixed(1);
   let g = ''; const c = 10 / .78, i0 = Math.ceil((P.cx - w / 2 / k - f.x0) / c), i1 = (P.cx + w / 2 / k - f.x0) / c, j0 = Math.ceil((f.z1 - P.cz - (h / 2 - 18) / k) / c), j1 = (f.z1 - P.cz + (h / 2 + 18) / k) / c;
   for (let i = i0; i <= i1; i++) g += `M${n1(X(f.x0 + i * c))} 0V${h}`; for (let j = j0; j <= j1; j++) g += `M0 ${n1(Y(f.z1 - j * c))}H${w}`;
   const q = (d, fill, st, sw) => `<path d="${d}" fill="${fill}" stroke="${st}" stroke-width="${sw}" vector-effect="non-scaling-stroke"/>`;
-  const mark = P.neu.map(b => { const C = K.corners(b), m = (a, b) => `${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2}`; return b.o === 'u' ? `M${C[0].join(' ')}L${C[2].join(' ')}M${C[1].join(' ')}L${C[3].join(' ')}` : b.o === 'e' ? `M${m(C[0], C[3])}L${m(C[1], C[2])}` : b.o === 's' ? `M${m(C[1], C[2])}L${m(C[0], C[3])}M${m(C[0], C[1])}L${m(C[0], C[3])}L${m(C[2], C[3])}` : ''; }).join('');
+  const mark = P.neu.map(b => { const C = K.corners(b), m = (a, b) => `${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2}`; return b.o === 'u' ? `M${C[0].join(' ')}L${C[2].join(' ')}M${C[1].join(' ')}L${C[3].join(' ')}` : b.o === 'e' ? `M${m(C[0], C[3])}L${m(C[1], C[2])}` : K.TILT[b.o] ? `M${m(C[1], C[2])}L${m(C[0], C[3])}M${m(C[0], C[1])}L${m(C[0], C[3])}L${m(C[2], C[3])}` : ''; }).join('');
   const dim = (x1, y1, x2, y2, t, col = 'var(--ink)') => { const l = Math.hypot(x2 - x1, y2 - y1) || 1, a = (x2 - x1) / l * 5, b = (y2 - y1) / l * 5, d = `M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}M${n1(x1 - b)} ${n1(y1 + a)}l${n1(2 * b)} ${n1(-2 * a)}M${n1(x2 - b)} ${n1(y2 + a)}l${n1(2 * b)} ${n1(-2 * a)}`; return [`<path d="${d}" fill="none" stroke="var(--field)" stroke-width="5"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`, (x1 + x2) / 2, (y1 + y2) / 2, t]; };
   const D = [], b = P.sel;
   if (b) { const q = box([b]), mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2; if (q.x0 - f.x0 > .05) D.push(dim(X(f.x0), Y(mz), X(q.x0), Y(mz), zahl(q.x0 - f.x0) + ' cm')); if (f.z1 - q.z1 > .05) D.push(dim(X(mx), Y(q.z1), X(mx), Y(f.z1), zahl(f.z1 - q.z1) + ' cm')); }

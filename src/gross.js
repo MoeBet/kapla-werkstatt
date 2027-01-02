@@ -38,34 +38,41 @@ const roofs = (b, len, x = 0, z = 0, rot = 0) => one(b, 'Satteldach', () => b.ro
 
 const SAFE = 'Bau auf hartem Boden, nicht auf Teppich, und steig nur mit einem stabilen Tritt und einer zweiten Person höher. Kleine Kinder und Haustiere halten Abstand, solange der Turm steht.';
 const ARCH = 'Setz links und rechts immer gleichzeitig. Leg auf wackelige Bogenenden ein Buch als Stütze und zieh es erst nach den Schlusssteinen weg.';
-// Nach der Zeichnung auf der Holzkiste: drei Stufen, schräg angelehnte Dächer, hochkant verkleideter Turm
-const lean = (b, label, wall, n = 5) => { const W = K.DIM.s[0]; one(b, `${label}: außen je zwei Anschlagsteine auf der Kante übereinander`, () => { for (const s of [-1, 1]) for (let k = 0; k < 2; k++) b.put(s * (wall + W + .5), 0, 'e', 90); });
+// Nach der Zeichnung auf der Holzkiste: drei Stufen, schräg angelehnte Dächer, vorn und hinten ein frei auskragender Erker
+const lean = (b, label, wall, n = 5) => { const W = K.DIM.s[0]; one(b, `${label}: links und rechts je zwei Anschlagsteine auf der Kante übereinander`, () => { for (const s of [-1, 1]) for (let k = 0; k < 2; k++) b.put(s * (wall + W + .5), 0, 'e', 90); });
   one(b, `${label}: Steine schräg anlehnen, Fuß an den Anschlag, Kopf an die Wand, links und rechts abwechselnd`, () => { for (let q = 0; q < n; q++) for (const s of [-1, 1]) b.put(s * (wall + W / 2), (q - (n - 1) / 2) * 3, 's', s > 0 ? 180 : 0); }); };
-const kiste = b => {
-  for (let i = 0; i < 7; i++) one(b, `Sockel, Reihe ${i + 1} von 7 auf der Kante: ${i % 2 ? 'zwei' : 'drei'} Steine vorn und hinten${i ? ', dazwischen Quersteine' : ', mit Lücken'}`, () => { for (const x of i % 2 ? [-10.5, 10.5] : [-21, 0, 21]) for (const z of [-7, 7]) b.put(x, z, 'e'); if (i) for (const x of i % 2 ? [2.5, 18.5, 28] : i === 6 ? [8, 10.5, 13] : [8, 13]) for (const s of [-1, 1]) b.put(s * x, 0, 'e', 90); });
+const kiste = b => { const two = f => { for (const s of [-1, 1]) f(s); }, quer5 = () => { for (let k = -2; k < 3; k++) b.put(k * 3, 0, 'f', 90); };
+  for (let i = 0; i < 7; i++) one(b, `Sockel, Reihe ${i + 1} von 7 auf der Kante: ${i % 2 ? 'zwei' : 'drei'} Steine vorn und hinten${i ? ', dazwischen Quersteine' : ', mit Lücken'}`, () => { for (const x of i % 2 ? [-10.5, 10.5] : [-21, 0, 21]) for (const z of [-7, 7]) b.put(x, z, 'e'); if (i) for (const x of i % 2 ? [2.5, 18.5, 28] : i === 6 ? [8, 10.5, 13] : [8, 13]) two(s => b.put(s * x, 0, 'e', 90)); });
   one(b, 'Sockel: Decke quer, Stein an Stein', () => { for (let k = 0; k < 19; k++) b.put(-27 + 3 * k, 0, 'f', 90); });
   one(b, 'Unteres Dach: Platten längs, außen 2 cm überstehen lassen', () => { for (let q = -2; q < 3; q++) for (const x of [-23.5, -8, 8, 23.5]) b.put(x, q * 3); });
-  one(b, 'Unteres Dach: Randbretter quer', () => { for (const s of [-1, 1]) for (const x of [29.5, 26.5, 19]) b.put(s * x, 0, 'f', 90); });
-  for (let i = 0; i < 7; i++) one(b, `Mittelbau, Reihe ${i + 1} von 7 auf der Kante: ${i % 2 ? 'Quersteine und Mittelpfeiler' : 'Längssteine, der mittlere steht 8 mm vor'}`, () => {
-    if (i % 2) { for (const s of [-1, 1]) { b.put(s * 17, 0, 'e', 90); b.put(s * 7, .5, 'e', 90); b.put(s * 6, -.5, 'e', 90); } for (let k = -2; k < 3; k++) b.put(k, 0, 'e', 90); } else for (const s of [-1, 1]) { b.put(0, s * 7.5, 'e'); for (const x of [-10, 10]) b.put(x, s * 6.5, 'e'); } });
+  one(b, 'Unteres Dach: Randbretter quer', () => two(s => { for (const x of [29.5, 26.5, 19]) b.put(s * x, 0, 'f', 90); }));
+  for (let i = 0; i < 3; i++) {
+    one(b, `Mittelbau, Reihe ${2 * i + 1} von 6: Längswände doppelt auf der Kante${i ? ', vorn am Erker je ein Stein über die Quersteine' : ''}`, () => two(s => { for (const x of [-10, 10]) for (const z of [7, 5]) b.put(x, s * z, 'e'); if (i) b.put(0, s * 19, 'e'); }));
+    one(b, `Mittelbau, Reihe ${2 * i + 2} von 6: außen Quersteine, am Erker je zwei Quersteine 9,4 cm nach vorn und hinten herausragen lassen${i ? '' : '. Die Enden auf Bücherstapel legen, gut 20 cm hoch'}`, () => two(s => { for (const x of i === 2 ? [8, 10.5, 13, 15, 17] : [17]) b.put(s * x, 0, 'e', 90); two(q => b.put(s * 7, q * 12, 'e', 90)); })); }
   lean(b, 'Unteres Dach', 17.5);
-  one(b, 'Mittelbau: Decke quer', () => { for (let k = 0; k < 11; k++) b.put(-16 + 3.2 * k, 0, 'f', 90); });
-  one(b, 'Mittleres Dach: Platten längs, in der Mitte vier Steine quer', () => { for (let q = -2; q < 3; q++) for (const x of [-13.5, 13.5]) b.put(x, q * 3); for (let k = 0; k < 4; k++) b.put(-4.5 + 3 * k, 0, 'f', 90); });
-  one(b, 'Turm: Verkleidung hochkant, vorn und hinten je fünf, seitlich je vier', () => { for (const s of [-1, 1]) { for (let k = -2; k < 3; k++) b.put(k * 3, s * 7, 'u'); for (const z of [-4.85, -1.6, 1.6, 4.85]) b.put(s * 7, z, 'u', 90); } });
-  one(b, 'Turm: Boden quer auf die Verkleidung, hält alles zusammen', () => { for (let k = -2; k < 3; k++) b.put(k * 3, 0, 'f', 90); });
-  one(b, 'Mittleres Dach: Randbretter quer', () => { for (const s of [-1, 1]) for (const x of [19.5, 16.5, 9]) b.put(s * x, 0, 'f', 90); });
-  for (let i = 0; i < 5; i++) one(b, `Turm, Reihe ${i + 1} von 5 auf der Kante, ${i % 2 ? 'quer' : 'längs'}`, () => { for (const s of [-7, 7]) i % 2 ? b.put(s, 0, 'e', 90) : b.put(0, s, 'e'); });
-  lean(b, 'Mittleres Dach', 7.5);
-  one(b, 'Oberes Dach: Decke quer', () => { for (let k = -2; k < 3; k++) b.put(k * 3, 0, 'f', 90); });
+  one(b, 'Erker: Boden aus vier Steinen nebeneinander, ein fünfter innen auf der Wand', () => two(s => { for (const z of [6, 9, 12, 15, 18]) b.put(0, s * z); }));
+  one(b, 'Mittelbau: Decke links und rechts, quer', () => two(s => { for (const x of [9, 12.25, 16]) b.put(s * x, 0, 'f', 90); }));
+  one(b, 'Erker: je fünf Steine von vorn nach hinten darüber, innen bis unter den Turm', () => two(s => { for (let k = -2; k < 3; k++) b.put(k * 3, s * 12, 'f', 90); }));
+  one(b, 'Seitliches Dach: Platten längs', () => two(s => { for (let q = -2; q < 3; q++) b.put(s * 15, q * 3); }));
+  one(b, 'Turm: Boden quer', quer5);
+  one(b, 'Seitliches Dach: Randbretter quer, innen drei Steine als Gegengewicht', () => two(s => { for (const x of [21, 18, 12, 9, 9]) b.put(s * x, 0, 'f', 90); }));
+  const wand = (i, n, laengs) => one(b, `Turm, Reihe ${i} von ${n} auf der Kante, ${laengs ? 'längs' : 'quer'}, innen gefüllt als Gegengewicht`, () => two(s => { for (const d of [7, 6, 5, 4, 3, 2]) laengs ? b.put(0, s * d, 'e') : b.put(s * d, 0, 'e', 90); }));
+  wand(1, 7, 1); wand(2, 7, 0); wand(3, 7, 1);
+  one(b, 'Turm: Doppelboden, unten quer, oben längs. Daran lehnen gleich die Dächer', () => { quer5(); for (let k = -2; k < 3; k++) b.put(0, k * 3); });
+  for (let i = 0; i < 4; i++) wand(i + 4, 7, i % 2);
+  lean(b, 'Seitliches Dach', 7.5);
+  one(b, 'Oberes Dach: Decke quer', quer5);
   one(b, 'Oberes Dach: Platten längs, abwechselnd nach links und rechts geschoben', () => { for (let q = -2; q < 3; q++) b.put(q % 2 ? -3.5 : 3.5, q * 3); });
   one(b, 'Oberes Dach: Querhölzer als Auflager', () => { for (const x of [-9.5, -5, 0, 5, 9.5]) b.put(x, 0, 'f', 90); });
   one(b, 'Oberes Dach: doppelte Platte, Stoß genau in der Mitte', () => { for (let l = 0; l < 2; l++) for (let q = -2; q < 3; q++) for (const x of [-7.5, 7.5]) b.put(x, q * 3); });
   one(b, 'Firstpfeiler: zehn Steine flach übereinander, von vorn nach hinten', () => { for (let k = 0; k < 10; k++) b.put(0, 0, 'f', 90); });
   one(b, 'Spitze: zwei Steine auf der Kante übereinander, ihr Gewicht hält den Firstpfeiler fest', () => { for (let k = 0; k < 2; k++) b.put(0, 0, 'e', 90); });
   lean(b, 'Oberes Dach', 1.5);
+  one(b, 'Erkerdach: vorn und hinten ein Anschlagstein auf der Kante', () => two(s => b.put(0, s * 19, 'e')));
+  one(b, 'Erkerdach: je fünf Steine steil anlehnen, vorn und hinten abwechselnd. Danach die Bücherstapel vorsichtig herausziehen', () => { for (let k = -2; k < 3; k++) two(s => b.put(k * 3, s * 13, 't', s > 0 ? 270 : 90)); });
 };
 const G = [
-['Haus', 'Pagode von der Holzkiste', 'Das Bauwerk, das auf deiner Kiste abgebildet ist: drei Stufen, ein verkleideter Turm und drei Dächer aus schräg angelehnten Steinen.', kiste, 'Die Dachsteine zuletzt und ganz sanft anlehnen, links und rechts abwechselnd. Halte dabei die Anschlagsteine mit einem Finger fest. Rutscht ein Dach weg, ist das Holz zu glatt: Nimm dann nur drei Dachsteine je Seite.'],
+['Haus', 'Pagode von der Holzkiste', 'Das Bauwerk, das auf deiner Kiste abgebildet ist: drei Stufen, vorn und hinten ein frei schwebender Erker und Schrägdächer nach allen vier Seiten.', kiste, 'Der Erker schwebt nur, weil der Turm auf seinen inneren Enden lastet. Stütz ihn vorn und hinten mit gut 20 cm hohen Bücherstapeln, bis alle Dächer fertig sind. Die Dachsteine ganz sanft und immer abwechselnd auf beiden Seiten anlehnen.'],
 // ---- Türme in Personengröße ----
 ['Turm', 'Mannshoher Kreuzturm', 'Einfachstes Prinzip, volle Größe: unten doppelt breit, oben schlank, alles auf der Kante.', b => { stack(b, 'Sockel, Lage', 16, 4, 30); plat(b, 30); stack(b, 'Turm, Lage', 54, 6, 15); }],
 ['Turm', 'Etagenturm XXL', 'Dreizehn Etagen Skelettbau. Fünf davon mit vier Feldern als Fuß, darauf acht schlanke.', b => { floors(b, 2, 2, 5, { of: 13 }); floors(b, 1, 1, 8, { of: 13, at: 5 }); }],
