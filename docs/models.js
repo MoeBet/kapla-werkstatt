@@ -2,8 +2,9 @@
 // Lage: f = flach, e = auf der Kante, u = hochkant. r = Drehung der langen Seite in Grad.
 // Jeder Stein "fällt" auf das, was unter ihm liegt: y wird berechnet, nie angegeben.
 (function (root) {
-const DIM = { f: [15, 3, 1], e: [15, 1, 3], u: [3, 1, 15] };
-const RAD = Math.PI / 180, EPS = 0.02;
+// s = schräg angelehnt: Fuß an einem Anschlagstein, Kopf an einer Wand. r zeigt vom Fuß zum Kopf. DIM ist dann der Platzbedarf, REAL der Stein selbst.
+const RAD = Math.PI / 180, EPS = 0.02, TILT = 37.56 * RAD, TS = Math.sin(TILT), TC = Math.cos(TILT);
+const DIM = { f: [15, 3, 1], e: [15, 1, 3], u: [3, 1, 15], s: [15 * TC + TS, 3, 15 * TS + TC] }, REAL = { ...DIM, s: [15, 3, 1] };
 
 function corners(b, shrink = 0) {
   const [l, w] = DIM[b.o], c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD), a = l / 2 - shrink, d = w / 2 - shrink;
@@ -53,9 +54,12 @@ function inside(H, p) {
 const mean = P => [P.reduce((s, v) => s + v[0], 0) / P.length, P.reduce((s, v) => s + v[1], 0) / P.length];
 // Steine nach Höhe ihrer Oberseite sortiert, damit nur echte Nachbarn geprüft werden
 const levels = list => { const M = new Map(); list.forEach((o, j) => { const k = Math.round(top(o) * 20); M.has(k) ? M.get(k).push(j) : M.set(k, [j]); }); return M; };
+const strip = (b, p0, p1) => { const c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD); return [[p1, 1.5], [p0, 1.5], [p0, -1.5], [p1, -1.5]].map(([p, q]) => [b.x + p * c - q * s, b.z + p * s + q * c]); };
+// Lehnt der Kopf eines schrägen Steins an etwas?
+function leans(list, b) { const h = b.y + 15 * TS - .05, S = strip(b, DIM.s[0] / 2, DIM.s[0] / 2 + .4); return list.some(o => o !== b && o.o !== 's' && o.y < h && top(o) > h && clip(corners(o), S).length > 2); }
 function contacts(list, b, i, M) {
   const out = [], y = Math.round(b.y * 20);
-  for (const k of [y - 1, y, y + 1]) for (const j of M.get(k) || []) { const o = list[j]; if (j !== i && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } }
+  for (const k of [y - 1, y, y + 1]) for (const j of M.get(k) || []) { const o = list[j]; if (j !== i && o.o !== 's' && Math.abs(top(o) - b.y) < 0.01 && overlap(o, b)) { const p = clip(b.o === 's' ? strip(b, -DIM.s[0] / 2, -DIM.s[0] / 2 + 2 * TS) : corners(b), corners(o)); if (p.length > 2) out.push({ j, p, c: mean(p) }); } }
   return out;
 }
 // Last auf Auflager verteilen: gleichmässig wie möglich, nie negativ (Kontakte in einer Linie sind erlaubt)
@@ -98,9 +102,10 @@ function shareSoft(C, P) {
 // Zwei Arten, Lasten zu verteilen: Geht eine davon auf, steht der Bau.
 function check(list, margin = 0.12) { const a = pass(list, margin, share); if (!a.length) return a; const b = pass(list, margin, shareSoft); return b.length < a.length ? b : a; }
 function pass(list, margin, split) {
-  const load = list.map(b => ({ w: 1, x: b.x, z: b.z })), bad = [], M = levels(list);
+  const load = list.map(b => { const k = b.o === 's' ? DIM.s[0] / 2 - TS : 0; return { w: 1, x: b.x - k * Math.cos(b.r * RAD), z: b.z - k * Math.sin(b.r * RAD) }; }), bad = [], M = levels(list);
   for (const i of list.map((_, i) => i).sort((a, b) => list[b].y - list[a].y)) {
     const b = list[i], L = load[i], P = [L.x, L.z];
+    if (b.o === 's' && !leans(list, b)) { bad.push(i); continue; }
     if (b.y < 0.01) { if (inside(corners(b), P) < margin) bad.push(i); continue; }
     const cs = contacts(list, b, i, M);
     if (!cs.length || inside(hull(cs.flatMap(c => c.p)), P) < margin) bad.push(i);
@@ -272,5 +277,5 @@ function fromParts(parts, max = 400) {
   b.list.forEach(q => q.s = map[q.s]);
   return { bricks: b.list, labels };
 }
-root.K = { DIM, RAD, size, corners, overlap, top, drop, check, build, Builder, RECIPES, TECH, IDEAS, idea, fromParts };
+root.K = { DIM, REAL, TILT, RAD, size, corners, overlap, top, drop, check, build, Builder, RECIPES, TECH, IDEAS, idea, fromParts };
 })(typeof module === 'object' ? module.exports : window);

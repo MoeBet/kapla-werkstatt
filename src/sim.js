@@ -7,7 +7,7 @@ function Sim(R, K, list) {
   const w = new R.World({ x: 0, y: -40, z: 0 }), balls = [], gone = new Set(), loose = new Set(); let since = 0, shake = 0, asked = true;
   const table = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -1, 0)); w.createCollider(R.ColliderDesc.cuboid(200, 1, 200).setFriction(.8), table);
   const owner = new Map(), start = list.map(b => ({ x: b.x, y: b.y + K.DIM[b.o][2] / 2, z: b.z }));
-  const body = list.map((b, i) => { const [l, d, h] = K.DIM[b.o], a = -b.r * K.RAD / 2, B = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(start[i].x * S, start[i].y * S, start[i].z * S).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }).setAngularDamping(.4));
+  const body = list.map((b, i) => { const [l, d, h] = K.REAL[b.o], a = -b.r * K.RAD / 2, t = b.o === 's' ? K.TILT / 2 : 0, B = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(start[i].x * S, start[i].y * S, start[i].z * S).setRotation({ x: Math.sin(a) * Math.sin(t), y: Math.sin(a) * Math.cos(t), z: Math.cos(a) * Math.sin(t), w: Math.cos(a) * Math.cos(t) }).setAngularDamping(.4));
     const c = w.createCollider(R.ColliderDesc.cuboid(l * S / 2 - .002, h * S / 2 - .001, d * S / 2 - .002).setFriction(.55).setRestitution(.08), B); owner.set(c.handle, i); return B; });
   const free = (i, v) => { if (loose.has(i) || gone.has(i)) return false; loose.add(i); body[i].setBodyType(R.RigidBodyType.Dynamic, true); if (v) body[i].setLinvel(v, true); asked = true; since = 0; return true; };
   // Was hält noch? Wiederholt prüfen, bis der feste Rest für sich allein steht.
